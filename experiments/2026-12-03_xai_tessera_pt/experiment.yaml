@@ -1,0 +1,12 @@
+# XAI on crop-only TESSERA (TESSERA v2 Medium + per-pixel MLP, K = 100 %): Portugal's in-country model of the transfer plan,
+# with Estonia's crop-only arm as the like-for-like reference, on the blocks of experiments/2026-11-26_xai_tessera_blocks.
+# Not a K-shot spec: run_hub.sh runs the steps. One country per process: XAI_RUN=PT or EE.
+name: 2026-12-03_xai_tessera_pt
+
+sample:
+  quota: 40
+  per_chip: 3
+
+methods:
+  shap_permutations: 16
+  ig_steps: 32
