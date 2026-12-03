@@ -1,0 +1,25 @@
+# Parcel-level calibration and MC-dropout uncertainty of the two-head workflow's TESSERA v2 and PRUE baseline cells
+# at K = 100 % (results/2026-11-09_borders_all_arms/EE_2021_rev), Estonia 2021. Not a K-shot spec: nothing is
+# trained; run_hub.sh runs predict.py (GPU) then report.py (CPU).
+name: 2026-12-03_parcel_uncertainty
+
+arms: [tessera_v2_medium, unet_b7_s2s1]
+
+mc_dropout:
+  passes: 50          # crop-head passes with dropout on; convergence checked at 10, 20, 30 against 50
+  seed: 0             # torch seed of the dropout masks, set at the start of each partition
+
+calibration:
+  aggregation: soft   # parcel probability = mean of the pixel softmax over the parcel's labelled pixels
+  fit_on: val         # temperature fitted on the validation parcels; the whole test partition is scored
+  bins: 15            # equal-width confidence bins (top label)
+  bootstrap: 1000     # resamples of the test blocks for the intervals
+  bootstrap_seed: 0
+
+chain_check:          # set 3 December 2026, before any run (test partition, deterministic pass)
+  pixels: 0.990       # pixel argmax agreement with predictions_test.npz
+  parcels: 0.995      # parcel majority-class agreement
+  macro_f1: 0.005     # |parcel Macro-F1 of the hard votes - results.json|, full test set only
+
+batch: {raster: 4, stack: 4}     # chips per forward pass on the hub's 16 GB
+encode_batch: 16384              # TESSERA pixels per batch (memory only)
