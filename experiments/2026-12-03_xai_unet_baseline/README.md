@@ -31,4 +31,12 @@ parcel 0.629). No retraining; the core is imported, not changed.
 | E | the 42 chips | `run_hub.sh` |
 | C | against the AUC map: `compare_unet.py`; per species: `species_pages_unet.py`; field cases: `field_cases_unet.py`; TESSERA against the baseline: `models.py` | hub |
 
-**Results:** `results/2026-12-03_xai_unet_baseline/EE_2021_rev/`. **Outcome.** Not run yet.
+**Results:** `results/2026-12-03_xai_unet_baseline/EE_2021_rev/`.
+
+**Outcome (3 December 2026, [REPORT.md](REPORT.md)).** Step 0 passed: the same reference as TESSERA, and the chain
+reproduces the stored predictions (fp32 99.84 % of pixels, 99.88 % of parcels). The baseline agrees with the AUC map
+more often than TESSERA, on the same crops: windows for 6 of 11 species (TESSERA 3), properties for 4 (TESSERA 2).
+Grassland, forage legumes and barley agree for neither model, so that gap belongs to the crops, not to TESSERA.
+The two models rely on the same windows for the same field (Spearman 0.84 against 0.70 for other fields of the
+species; same top window 57 %, chance 10 %), less so on properties (0.55 against 0.44). Per species:
+[SPECIES.md](SPECIES.md); field cases: [FIELD_CASES.md](FIELD_CASES.md).

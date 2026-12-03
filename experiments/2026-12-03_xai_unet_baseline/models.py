@@ -76,7 +76,8 @@ def main() -> None:
     S = F.groupby(["level", "species"], sort=False).apply(summ, include_groups=False).reset_index()
 
     # figure 1: per species, field-specific agreement between the two models
-    fig, axes = plt.subplots(1, len(LEVELS), figsize=(14, 0.36 * len(order) + 1.8), sharey=True)
+    fig, axes = plt.subplots(1, len(LEVELS), figsize=(17, 0.36 * len(order) + 1.8), sharey=True,
+                             gridspec_kw={"wspace": 0.55})
     for ax, (lv, m, label) in zip(axes, LEVELS):
         g = S[S.level == label].set_index("species").reindex(order)
         y = np.arange(len(order))[::-1]
