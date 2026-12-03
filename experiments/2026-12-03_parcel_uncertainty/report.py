@@ -426,6 +426,63 @@ def fig_by_size(R: dict) -> None:
     _save(fig, "07_by_size.png")
 
 
+def subgroups(d: dict, m: str) -> dict:
+    """Mean confidence and accuracy of version ``m`` per predicted class and per size class."""
+    p = d["probs"][m]
+    pred, conf = p.argmax(1), p.max(1)
+    hit = pred == d["y"]
+    cls = [(k, int((pred == k).sum()), float(conf[pred == k].mean()), float(hit[pred == k].mean()))
+           for k in range(len(d["names"])) if (pred == k).sum() >= 20]
+    b = np.digitize(d["npix"] * HA_PER_PIXEL, SIZE_EDGES_HA[1:-1])
+    size = [(i, int((b == i).sum()), float(conf[b == i].mean()), float(hit[b == i].mean()))
+            for i in range(len(SIZE_EDGES_HA) - 1)]
+    return {"class": cls, "size": size}
+
+
+def fig_subgroups(R: dict) -> None:
+    """The overall diagram pools opposite errors: per predicted class (precision against confidence) and per size
+    class (confidence minus accuracy), uncalibrated and temperature-scaled."""
+    labels = [f"{a:g}-{b:g}" if np.isfinite(b) else f"> {a:g}" for a, b in zip(SIZE_EDGES_HA[:-1],
+                                                                              SIZE_EDGES_HA[1:])]
+    fig, axes = plt.subplots(len(R), 2, figsize=(12.5, 5.2 * len(R)), gridspec_kw={"width_ratios": [1.25, 1]})
+    axes = np.atleast_2d(axes)
+    for i, (arm, d) in enumerate(R.items()):
+        ax = axes[i, 0]
+        ax.plot([0, 1], [0, 1], ls="--", lw=1, color=MUTED)
+        g = subgroups(d, "ts")
+        n = np.array([c[1] for c in g["class"]])
+        ax.scatter([c[2] for c in g["class"]], [c[3] for c in g["class"]], s=12 + 900 * n / n.max(),
+                   color=METHODS["ts"][1], alpha=0.75, edgecolor=SURFACE, linewidth=1)
+        for k, nk, c, a in g["class"]:
+            if abs(c - a) > 0.1 or nk > 5000:
+                ax.annotate(f"{d['names'][k]} ({nk:,})", (c, a), xytext=(5, -3), textcoords="offset points",
+                            fontsize=7.5, color=INK_2)
+        ax.set_xlim(0.3, 1)
+        ax.set_ylim(0.3, 1)
+        ax.set_xlabel("mean confidence of the parcels predicted as the class (temperature-scaled)")
+        ax.set_ylabel("share of them that are the class (precision)")
+        ax.set_title(f"{models.ARMS[arm]['label']}: per predicted class (dot area: parcels; classes with 20 or more)",
+                     fontsize=9.5)
+        ax.grid(axis="x", color=GRID, lw=0.8)
+        ax = axes[i, 1]
+        x = np.arange(len(labels))
+        for j, m in enumerate(("uncal", "ts")):
+            g = subgroups(d, m)
+            ax.bar(x + (j - 0.5) * 0.38, [c[2] - c[3] for c in g["size"]], width=0.36, color=METHODS[m][1],
+                   label=METHODS[m][0])
+        ax.axhline(0, color=BASELINE, lw=1)
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, fontsize=8)
+        ax.set_xlabel("parcel area inside the test chips (ha)")
+        ax.set_ylabel("confidence - accuracy (> 0: overconfident)")
+        ax.set_title(f"{models.ARMS[arm]['label']}: per size class", fontsize=9.5)
+        ax.legend(fontsize=8)
+    fig.suptitle("Where the parcels are over- and underconfident (test partition)", x=0.02, ha="left",
+                 fontsize=11.5, color=INK)
+    fig.tight_layout()
+    _save(fig, "10_subgroups.png")
+
+
 def fig_variants(R: dict) -> None:
     """Epistemic uncertainty of the shared (one network per pass) and per-pixel (PyTorch default) MC variants."""
     fig, axes = plt.subplots(1, len(R), figsize=(5.6 * len(R), 4.2), sharey=True)
@@ -566,7 +623,19 @@ def write_tables(R: dict, M: dict, U: dict, C: dict, chips: str) -> None:
     L += ["", "Per labelled pixel, uncalibrated: " + ", ".join(
         f"{models.ARMS[a]['label']} ECE {float(np.abs(d['test']['pixel_bins'][2] - d['test']['pixel_bins'][1]).sum() / d['test']['pixel_bins'][0].sum()):.4f}"
         for a, d in R.items()) + ".", ""]
-    L += ["## Uncertainty: finding the misclassified parcels (test)", "",
+    L += ["## Calibration per predicted class and per size class (temperature-scaled)", "",
+          "| Model | group | parcels | mean confidence | accuracy (precision) | confidence - accuracy |",
+          "|---|---|---|---|---|---|"]
+    labels = [f"{a:g}-{b:g} ha" if np.isfinite(b) else f"> {a:g} ha" for a, b in zip(SIZE_EDGES_HA[:-1],
+                                                                                    SIZE_EDGES_HA[1:])]
+    for a, d in R.items():
+        g = subgroups(d, "ts")
+        for k, nk, c, acc in sorted(g["class"], key=lambda t: -t[1]):
+            L.append(f"| {models.ARMS[a]['label']} | predicted {d['names'][k]} | {nk:,} | {c:.3f} | {acc:.3f} | "
+                     f"{c - acc:+.3f} |")
+        for i, nk, c, acc in g["size"]:
+            L.append(f"| {models.ARMS[a]['label']} | {labels[i]} | {nk:,} | {c:.3f} | {acc:.3f} | {c - acc:+.3f} |")
+    L += ["", "## Uncertainty: finding the misclassified parcels (test)", "",
           "| Model | score | AUROC, error detection | AURC (lower is better) | mean, correct | mean, misclassified |",
           "|---|---|---|---|---|---|"]
     for a in R:
@@ -633,6 +702,7 @@ def main() -> None:
     fig_by_class(R)
     fig_by_size(R)
     fig_variants(R)
+    fig_subgroups(R)
     for a in R:
         fig_maps(R, args.chips, a)
     write_tables(R, M, U, C, args.chips)

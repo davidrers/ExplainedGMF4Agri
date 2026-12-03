@@ -44,4 +44,11 @@ Pilot (`EE_2021_rev_mini`, 16 validation and 9 test chips) on 3 December 2026: c
 **Results.** `results/2026-12-03_parcel_uncertainty/EE_2021_rev/`: per model `{val,test}_parcels.npz`,
 `chain.json`, `test_parcel_table.csv` (one row per test parcel: classes, confidences, uncertainties); `summary.json`.
 
-**Outcome.** Not run yet.
+**Outcome** (3 December 2026, [REPORT.md](REPORT.md)). Chain check passed for both models. Per parcel both are
+already calibrated overall (ECE 0.015 TESSERA, 0.013 PRUE, slightly underconfident); one temperature (0.96, 0.98)
+changes little. The overall figure hides opposite errors one temperature cannot fix: grassland predictions are
+overconfident, most crops underconfident (potatoes, rye, spring wheat by about 0.2), small parcels (< 0.5 ha)
+overconfident by 0.14; unpredicted crops go to grassland with confidence 0.6 to 0.8. MC dropout (shared masks)
+gives a valid aleatoric and epistemic split, but in Estonia it finds errors no better than `1 - confidence` (AUROC
+0.83 against 0.84). Per-pixel dropout masks collapse the parcel's epistemic part (median 47 times smaller,
+AUROC 0.71). Next: class- and size-aware calibration; the same chain under transfer.
