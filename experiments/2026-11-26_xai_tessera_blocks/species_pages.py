@@ -49,13 +49,27 @@ def month_values(df: pd.DataFrame) -> dict[str, np.ndarray]:
     return {k: np.concatenate(v, 0) for k, v in out.items()}
 
 
-def month_auc() -> dict[str, np.ndarray]:
+SHORT = {"Visible": "Vis", "Red-edge": "RE", "NIR": "NIR", "SWIR": "SWIR", "VV": "VV", "VH": "VH", "NDVI": "NDVI",
+         "NDMI": "NDMI"}
+
+
+def month_auc() -> dict[str, tuple[np.ndarray, list[str]]]:
+    """Per species: each month's AUC (its best property) and that property's short name."""
     a = pd.read_csv(HERE / "reference" / "ee_block_auc.csv")
     a = a[(a.scale == "month") & a.name.isin(PROPS)]
-    return {s: g.groupby("period").auc.max().reindex(MONTHS).to_numpy() for s, g in a.groupby("species")}
+    out = {}
+    for s, g in a.groupby("species"):
+        best = g.loc[g.groupby("period").auc.idxmax()].set_index("period").reindex(MONTHS)
+        out[s] = (best.auc.to_numpy(), [SHORT[n] for n in best.name])
+    return out
 
 
-def evidence_panel(ax, units, labels, auc, methods: dict, title: str):
+def window_initials(w: str) -> str:
+    a, b = chain.WINDOWS[C.WN.index(w)]
+    return "".join(MONTHS[k][0] for k in range(a, b))
+
+
+def evidence_panel(ax, units, labels, auc, methods: dict, title: str, bar_labels: list[str] | None = None):
     """Left axis: each method's mean evidence scaled to its largest; right axis: the AUC (0.5 to 1)."""
     ax2 = ax.twinx()
     main = auc >= np.nanmax(auc) - C.TIE
@@ -75,6 +89,10 @@ def evidence_panel(ax, units, labels, auc, methods: dict, title: str):
         low = min(low, float(np.nanmin(v / sc)) - 0.08)
     ax.axhline(0, color="#c3c2b7", lw=0.8)
     ax.set_ylim(low, 1.1)                             # every value visible, IG's negative splits included
+    for k, lab in enumerate(bar_labels or []):        # what each bar rests on, in front of the lines
+        ax.text(k, auc[k] + 0.006, lab, transform=ax2.transData, ha="center", va="bottom", fontsize=5.8,
+                color="#3a3a37", rotation=90, zorder=6,
+                bbox=dict(boxstyle="round,pad=0.12", fc="#fcfcfb", ec="none", alpha=0.85))
     ax.set_ylabel("evidence (scaled to its largest)", fontsize=8)
     ax.set_xticks(range(len(units)), labels, fontsize=7)
     ax.tick_params(axis="y", labelsize=7)
@@ -97,8 +115,18 @@ def main() -> None:
     keep = df.explained_right.to_numpy() & df.species.isin(list(maps)).to_numpy()
     F = pd.read_csv(C.FIG / "fields.csv.gz")
 
-    names = json.loads((chain.CELL / "results.json").read_text())["class_names"]
+    res = json.loads((chain.CELL / "results.json").read_text())
+    names = res["class_names"]
     species_of, sidx = chain.species_of_classes(names)
+    # the model's F1 on the test set: per species from the pixel confusion matrix (classes summed), per class pixel and parcel
+    conf = np.array(res["crop_metrics"]["confusion"], float)
+    S = np.zeros((len(species_of), len(species_of)))
+    for i in range(len(names)):
+        for j in range(len(names)):
+            S[sidx[i], sidx[j]] += conf[i, j]
+    f1_species = dict(zip(species_of, 2 * np.diag(S) / np.maximum(S.sum(0) + S.sum(1), 1)))
+    f1_px = {c: res["crop_metrics"]["per_class"][c]["f1"] for c in names}
+    f1_pc = res["parcel_metrics"]["per_class_f1"]
     cls_species = {n: species_of[sidx[k]] for k, n in enumerate(names)}
     curves_f = chain.results_dir() / "phenology" / "s2_curves_2021.parquet"
     curves = pd.read_parquet(curves_f) if curves_f.exists() else None
@@ -129,16 +157,19 @@ def main() -> None:
             fig, axes = plt.subplots(2, 2, figsize=(13, 7.4), gridspec_kw={"hspace": 0.45, "wspace": 0.32})
             sel = keep & (df.species == s).to_numpy()
             n = int(sel.sum())
+            grid = maps[s]["grid"]                                                   # (10 windows, 8 properties)
             evidence_panel(axes[0, 0], C.WN, wlab, maps[s]["window"],
                            {m: np.nanmean(X["window"][m][sel], 0) for m in ["Occlusion", "SHAP", "IG", "Drop"]},
-                           "(a) Three-month windows (labelled by their first month)")
-            evidence_panel(axes[0, 1], MONTHS, [m[0] for m in MONTHS], mauc[s],
+                           "(a) Three-month windows (labelled by their first month)",
+                           [SHORT[PROPS[int(np.argmax(grid[k]))]] for k in range(len(C.WN))])
+            evidence_panel(axes[0, 1], MONTHS, [m[0] for m in MONTHS], mauc[s][0],
                            {m: np.nanmean(mv[m][sel], 0) for m in ["SHAP", "IG"]},
-                           "(b) Single months (SHAP and IG only)")
+                           "(b) Single months (SHAP and IG only)", mauc[s][1])
             evidence_panel(axes[1, 0], PROPS, ["Vis", "RE", "NIR", "SWIR", "VV", "VH", "NDVI", "NDMI"],
                            maps[s]["property"],
                            {m: np.nanmean(X["property"][m][sel], 0) for m in ["Occlusion", "SHAP (groups)", "IG"]},
-                           "(c) Properties (SHAP: the six band groups only)")
+                           "(c) Properties (SHAP: the six band groups only)",
+                           [window_initials(C.WN[int(np.argmax(grid[:, j]))]) for j in range(len(PROPS))])
             ax = axes[1, 1]
         else:
             fig, ax = plt.subplots(figsize=(6.6, 3.6))
@@ -189,11 +220,11 @@ def main() -> None:
             fig.legend(handles=meth + [Patch(color=AUC_BAR, label="AUC (right axis)"),
                                        Patch(color=AUC_MAIN, label="AUC main cue (within 0.02 of the best)")],
                        frameon=False, fontsize=8, loc="upper center", ncol=6, bbox_to_anchor=(0.5, 0.985))
-            fig.suptitle(f"{s} ({n} correctly predicted fields explained)", x=0.01, ha="left", y=1.03, fontsize=11,
-                         fontweight="bold")
+            fig.suptitle(f"{s}: model F1 {f1_species[s]:.2f} per pixel; {n} correctly predicted fields explained",
+                         x=0.01, ha="left", y=1.03, fontsize=11, fontweight="bold")
         else:
-            fig.suptitle(f"{s}: not explained (no correctly predicted field)", x=0.01, ha="left", y=1.04, fontsize=11,
-                         fontweight="bold")
+            fig.suptitle(f"{s}: model F1 {f1_species[s]:.2f}; not explained (no correctly predicted field)", x=0.01,
+                         ha="left", y=1.04, fontsize=11, fontweight="bold")
         stem = s.replace(" ", "_")
         fig.savefig(OUT / f"{stem}.png")
         plt.close(fig)
@@ -214,6 +245,9 @@ def main() -> None:
                    f"AUC properties are {', '.join(mainp)} (best {maps[s]['property'].max():.2f}).")
         else:
             txt = "No correctly predicted test field, so no explanation; only the NDVI curves are shown."
+        cls_f1 = ", ".join(f"{c.replace('_', ' ')} {f1_px[c]:.2f} / {f1_pc[c]:.2f}" for c in classes)
+        txt = (f"**Model F1 (test set):** {f1_species[s]:.2f} per pixel for the species (classes summed); per class, pixel "
+               f"/ parcel: {cls_f1}.  \n") + txt
         sections.append((s, stem, txt))
 
     text = [HEAD]
@@ -229,13 +263,17 @@ HEAD = """# Per species: windows, months, properties and the 2021 NDVI, against 
 From the focused run ([REPORT.md](REPORT.md)); generated by `species_pages.py`. Species are ordered by how well the
 model's windows agree with the AUC map (agrees, partly, does not agree), the two unexplained species last.
 
-**How to read a figure.**
+**How to read a figure.** The title gives the model's F1 for the species on the test set (per pixel, its classes summed);
+the text below each figure gives each class's pixel and parcel F1.
 
 - *Panels a to c*: each line is a method's mean evidence over the species' correctly predicted fields, scaled to its
   largest value (left axis; below 0 = works against the species). The grey bars are the AUC of the same block (right
   axis, 0.5 to 1): how well that block alone separates the species from the other crops in the training fields; the
   darker bars are the main AUC cues (within 0.02 of the best). A window's or month's AUC is that of its best property, a
-  property's that of its best window.
+  property's that of its best window, and the small label on each bar names it: the property for a window or month
+  (Vis, RE = red-edge, NIR, SWIR, VV, VH, NDVI, NDMI), the window for a property (its months' initials, MJJ = May-Jul).
+  The bar's value is the three-month (or one-month) mean of that property's best band, so the lines, which hide the
+  whole block, and the bars do not measure quite the same thing.
 - *Panel b*: single months by SHAP and IG only; occlusion and drop were run on the three-month windows, not on single
   months, in this run.
 - *Panel d*: the 2021 NDVI of each of the species' classes, from dense Sentinel-2 (every acquisition, cloud screened,
@@ -280,19 +318,19 @@ maps (dot, 95 % interval over fields), and at the right the share of fields whos
 the interval is above 0 and the share is at least half; *partly*: one of the two. Chance levels and the per-method
 verdicts are in [REPORT.md](REPORT.md).
 
-| species | windows | properties | cells |
-|---|---|---|---|
-| potatoes | **agrees** (97 %; chance 30 %) | partly (15 %) | partly (31 %) |
-| rapeseed | **agrees** (95 %; 20 %) | partly (0 %) | partly (0 %) |
-| oats | **agrees** (50 %; 20 %) | does not (0 %) | partly (0 %) |
-| maize | partly (70 %; 10 %) | **agrees** (80 %; 12 %) | partly (40 %) |
-| wheat | partly (10 %; 20 %) | **agrees** (52 %; 25 %) | **agrees** (50 %; 5 %) |
-| buckwheat | partly (15 %; 20 %) | partly (25 %) | partly (5 %) |
-| dry pulses | partly (42 %; 20 %) | does not (5 %) | partly (0 %) |
-| rye | does not (25 %; 20 %) | partly (18 %) | partly (0 %) |
-| barley | does not (2 %; 20 %) | does not (18 %) | does not (0 %) |
-| forage legumes | does not (0 %; 20 %) | does not (12 %) | does not (0 %) |
-| grassland | does not (26 %; 50 %) | partly (8 %) | does not (0 %) |
+| species | model F1 (pixel) | windows | properties | cells |
+|---|---|---|---|---|
+| potatoes | 0.81 | **agrees** (97 %; chance 30 %) | partly (15 %) | partly (31 %) |
+| rapeseed | 0.95 | **agrees** (95 %; 20 %) | partly (0 %) | partly (0 %) |
+| oats | 0.58 | **agrees** (50 %; 20 %) | does not (0 %) | partly (0 %) |
+| maize | 0.95 | partly (70 %; 10 %) | **agrees** (80 %; 12 %) | partly (40 %) |
+| wheat | 0.88 | partly (10 %; 20 %) | **agrees** (52 %; 25 %) | **agrees** (50 %; 5 %) |
+| buckwheat | 0.86 | partly (15 %; 20 %) | partly (25 %) | partly (5 %) |
+| dry pulses | 0.85 | partly (42 %; 20 %) | does not (5 %) | partly (0 %) |
+| rye | 0.73 | does not (25 %; 20 %) | partly (18 %) | partly (0 %) |
+| barley | 0.83 | does not (2 %; 20 %) | does not (18 %) | does not (0 %) |
+| forage legumes | 0.72 | does not (0 %; 20 %) | does not (12 %) | does not (0 %) |
+| grassland | 0.89 | does not (26 %; 50 %) | partly (8 %) | does not (0 %) |
 """
 
 
