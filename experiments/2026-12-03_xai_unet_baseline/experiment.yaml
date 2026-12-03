@@ -1,0 +1,9 @@
+# XAI on the U-Net baseline of the two-head workflow (PRUE from ImageNet, unet_b7_s2s1, K = 100 %, Estonia 2021), on the
+# blocks, fields and AUC map of experiments/2026-11-26_xai_tessera_blocks. Not a K-shot spec: run_hub.sh runs the steps.
+name: 2026-12-03_xai_unet_baseline
+
+methods:
+  shap_permutations: 16      # months game (8 antithetic pairs), summed to windows; band groups + atmospheric exact
+  ig_steps: 32               # from the mean field, the field's species only
+  net_batch: 8               # fields per forward pass
+  ig_batch: 2                # fields per IG pass (the backward)
