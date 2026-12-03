@@ -1,0 +1,11 @@
+# The country models of Portugal and France of the spatial transfer plan, in country, exactly as the German one
+# (experiments/2026-12-03_transfer_de): the main workflow's arms less AlphaEarth, on the 21 species of the plan, on the
+# chip sets build_chipset.py writes. Run once per chip set:
+#   --chips data/eurocrops_chips/PT_2021_transfer_country    and    --chips data/eurocrops_chips/FR_2021_transfer_country
+name: transfer_pt_fr
+arms: [tessera_v2_medium, unet_r18_scratch_s2s1, terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl]
+budgets_pct: [100, 20, 5]      # per cent of the trainable parcels of each class
+draws: [0]
+seeds: [0]
+epochs: 45
+checkpoint: val_loss
