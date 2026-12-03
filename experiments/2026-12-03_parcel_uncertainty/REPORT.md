@@ -165,7 +165,10 @@ the quantity that should grow under transfer.
 **The two mask variants.** Gal and Ghahramani's MC dropout samples one network per pass. Applied to a parcel,
 that network must score all its pixels; PyTorch's per-element masks instead give every pixel its own network,
 and averaging 100 pixels then averages 100 networks, which shrinks the spread by about the number of pixels.
-The per-pixel variant is the right one for per-pixel uncertainty and the wrong one for a parcel.
+The per-pixel variant is the right one for per-pixel uncertainty and the wrong one for a parcel. Shared masks
+are consistent with how the head was trained: the head is a stack of 1 x 1 convolutions, so each pixel's mask
+has the same distribution under both variants and every pixel's MC prediction is unchanged; only the correlation
+of the masks across pixels differs, and with it the parcel-level quantity.
 
 ## Caveats
 
@@ -176,6 +179,8 @@ The per-pixel variant is the right one for per-pixel uncertainty and the wrong o
   and 17,421 parcels the effect is small, but it is not zero.
 - ECE with equal-width bins counts each parcel once; small parcels are 14 % of the parcels but a far smaller
   share of the area. Area-weighted ECE (0.04 to 0.05) is reported beside it.
+- `1 - confidence` is scored on the errors of the temperature-scaled soft vote, the MC scores on the errors of
+  the MC mean; the two error sets differ by a few hundred parcels, which matters when the AUROC gap is 0.01.
 - MC dropout covers the crop head only; delineation confidence is not addressed.
 - Parcels are the declared parcels, not the fields the border head draws.
 
@@ -184,8 +189,10 @@ The per-pixel variant is the right one for per-pixel uncertainty and the wrong o
 1. **Class- and size-aware calibration**: vector scaling on the parcel log-probabilities, and a temperature that
    depends on the parcel's pixel count, fitted on the validation parcels; scored with the same diagrams and the
    per-class and per-size breakdown.
-2. **Under shift**: the same chain on a transfer pair once a cross-country crop model on a shared class scheme
-   exists, to see whether calibration holds and whether the epistemic part then separates errors better than
-   the softmax.
+2. **Under shift, with no fit**: apply the same two Estonian models to Latvian chips (`LV_2021`, exported on the
+   same grid with S1; its own 20-class scheme shares 15 classes with Estonia's by name, 16 with spring and summer
+   rapeseed), scored on the parcels of the shared classes. Calibration fitted in Estonia, tested in Latvia: does
+   it hold, and does the epistemic part now separate errors better than the softmax? Latvia still needs a block
+   split, and S1 covers about 11,500 of its chips.
 3. **For Phase 3**: the per-parcel table (`test_parcel_table.csv`: class, calibrated confidence, second class,
    aleatoric and epistemic uncertainty) is ready to feed the report's context document.

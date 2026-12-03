@@ -20,6 +20,8 @@
 | PRUE (baseline) | MC dropout |  | 0.0186 [0.0138, 0.0252] | 0.0542 [0.0453, 0.0630] | 0.0061 [0.0058, 0.0070] | 0.2751 [0.2590, 0.2914] | 0.6404 [0.6030, 0.6789] | -0.0184 [-0.0250, -0.0114] |
 | PRUE (baseline) | MC dropout + temperature | 0.948 | 0.0156 [0.0117, 0.0211] | 0.0415 [0.0328, 0.0505] | 0.0060 [0.0057, 0.0070] | 0.2746 [0.2584, 0.2909] | 0.6398 [0.6016, 0.6785] | -0.0045 [-0.0110, 0.0023] |
 
+Class-wise ECE averages the one-against-rest calibration of all 20 class probabilities, most of them near zero for any parcel, so it stays small; the per-class picture is in the predicted-class table below.
+
 Per labelled pixel, uncalibrated: TESSERA v2 ECE 0.0250, PRUE (baseline) ECE 0.0239.
 
 ## Calibration per predicted class and per size class (temperature-scaled)

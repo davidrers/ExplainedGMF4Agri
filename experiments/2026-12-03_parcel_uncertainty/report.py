@@ -620,7 +620,9 @@ def write_tables(R: dict, M: dict, U: dict, C: dict, chips: str) -> None:
             t = f"{d['T'][m]:.3f}" if m in d["T"] else ""
             L.append(f"| {models.ARMS[a]['label']} | {METHODS[m][0]} | {t} | {ci(r['ece'])} | {ci(r['ece_area'])} | "
                      f"{ci(r['cw_ece'])} | {ci(r['brier'])} | {ci(r['nll'])} | {ci(r['overconf'])} |")
-    L += ["", "Per labelled pixel, uncalibrated: " + ", ".join(
+    L += ["", "Class-wise ECE averages the one-against-rest calibration of all 20 class probabilities, most of them "
+          "near zero for any parcel, so it stays small; the per-class picture is in the predicted-class table below.",
+          "", "Per labelled pixel, uncalibrated: " + ", ".join(
         f"{models.ARMS[a]['label']} ECE {float(np.abs(d['test']['pixel_bins'][2] - d['test']['pixel_bins'][1]).sum() / d['test']['pixel_bins'][0].sum()):.4f}"
         for a, d in R.items()) + ".", ""]
     L += ["## Calibration per predicted class and per size class (temperature-scaled)", "",
@@ -661,6 +663,36 @@ def write_tables(R: dict, M: dict, U: dict, C: dict, chips: str) -> None:
     (FIG / "tables.md").write_text("\n".join(L) + "\n")
 
 
+def provenance(chips: str, arms: list[str]) -> dict:
+    """What the numbers rest on: commit, cells, checkpoint hashes, chip manifest, split, MC settings."""
+    import hashlib
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(models.REPO), *a], capture_output=True, text=True).stdout.strip()
+
+    def sha(f: Path) -> str:
+        h = hashlib.sha256()
+        with open(f, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 22), b""):
+                h.update(block)
+        return h.hexdigest()
+
+    root = (models.REPO / "data/eurocrops_chips" / chips).resolve()
+    cells = {}
+    for a in arms:
+        res = json.loads((models.cell_dir(a) / "results.json").read_text())
+        cells[a] = {"cell": str(models.cell_dir(a).relative_to(models.REPO)),
+                    "best_pt_sha256": sha(models.cell_dir(a) / "best.pt"),
+                    "cell_chip_manifest_sha256": res.get("chip_manifest_sha256"),
+                    "chain_check": json.loads((models.results_dir(Path(chips)) / a / "chain.json").read_text())}
+    return {"experiment": models.NAME, "git_commit": git("rev-parse", "HEAD"),
+            "git_dirty_in_folder": bool(git("status", "--porcelain", str(models.HERE))),
+            "chips": chips, "chip_manifest_sha256": sha(root / "manifest.json"), "split": models.SPLIT,
+            "mc_dropout": CFG["mc_dropout"], "calibration": CFG["calibration"],
+            "tessera_stats": str(models.TESSERA_STATS.relative_to(models.REPO)), "cells": cells}
+
+
 # ------------------------------------------------------------------------------------------------------ main
 
 def main() -> None:
@@ -693,6 +725,7 @@ def main() -> None:
               f"{U[a]['epistemic']['auroc']:.3f}, aleatoric {U[a]['aleatoric']['auroc']:.3f}, 1-conf "
               f"{U[a]['one_minus_conf']['auroc']:.3f}")
     FIG.mkdir(parents=True, exist_ok=True)
+    summary["provenance"] = provenance(args.chips, args.arms)
     (models.results_dir(Path(args.chips)) / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
     fig_reliability(R, M)
     fig_reliability_overlay(R, M)
