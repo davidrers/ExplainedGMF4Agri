@@ -1,0 +1,11 @@
+# The German country model of the spatial transfer plan, in country: the main workflow's arms less AlphaEarth (no
+# tiles outside Estonia and Latvia), on the 21 species of the plan, on the chip set DE_2021_transfer_country that
+# build_chipset.py writes (the sample 'country DE': blocks spread over the three German states with 2021 labels and
+# matched to Germany's crop mix). Run on:  --chips data/eurocrops_chips/DE_2021_transfer_country
+name: transfer_de
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, tessera_v2_medium, unet_r18_scratch_s2s1]
+budgets_pct: [100, 20, 5]      # per cent of the trainable parcels of each class
+draws: [0]
+seeds: [0]
+epochs: 45
+checkpoint: val_loss

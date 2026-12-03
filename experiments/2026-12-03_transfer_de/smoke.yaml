@@ -1,0 +1,8 @@
+# One-epoch check of every arm on the pilot DE_2021_transfer_country_mini, on the hub, before the cluster run.
+name: transfer_de_smoke
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, tessera_v2_medium, unet_r18_scratch_s2s1]
+budgets_pct: [100, 5]
+draws: [0]
+seeds: [0]
+epochs: 1
+checkpoint: val_loss
