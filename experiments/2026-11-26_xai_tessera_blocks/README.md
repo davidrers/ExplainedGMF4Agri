@@ -54,3 +54,4 @@ agrees for maize and wheat; occlusion and SHAP agree with the map above the base
 test (which windows the model cannot do without) agrees with the AUC windows for 7 of 11 species, more than any
 method under the mean replacement.
 Field cases, with the AUC of each method's main blocks: [FIELD_CASES.md](FIELD_CASES.md).
+Per species, with the AUC on its own axis and the 2021 NDVI of each class: [SPECIES.md](SPECIES.md).

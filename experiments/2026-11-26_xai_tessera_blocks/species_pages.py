@@ -1,0 +1,300 @@
+"""One page per species: when and on what the model finds its evidence, against the AUC, beside the crop's 2021 NDVI.
+
+    poetry run python experiments/2026-11-26_xai_tessera_blocks/species_pages.py
+
+Per species, one figure with four panels: (a) the 10 three-month windows and (b) the 12 single months, each method's
+mean evidence over the species' correctly predicted fields (left axis, scaled to its largest value) and the AUC of each
+window or month (right axis, 0.5 to 1; a window's or month's AUC is that of its best property); (c) the 8 properties
+the same way (a property's AUC is that of its best window); (d) the dense Sentinel-2 NDVI of 2021 for each of the
+species' classes (`phenology_2021.py`, class median over parcels with the interquartile band) with the monthly
+composites the model reads (thin dashed, training fields). Then the window x property maps and the verdict.
+
+Writes ``SPECIES.md`` and ``figures/species/``.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "src")]
+import chain  # noqa: E402
+import compare as C  # noqa: E402
+
+OUT = C.FIG / "species"
+MONTHS = chain.MONTHS
+PROPS = C.PROPS
+CLASS_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
+AUC_BAR, AUC_MAIN = "#dcdbd5", "#b4b2a8"
+ORDER = ["potatoes", "rapeseed", "oats", "buckwheat", "wheat", "dry pulses", "maize", "barley", "rye", "grassland",
+         "forage legumes", "vegetables", "orchards"]
+MONTH_DOY = np.array([15, 45, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349])
+
+
+def month_values(df: pd.DataFrame) -> dict[str, np.ndarray]:
+    """``(n, 12)`` SHAP and IG per month for every field of ``compare.load``, in its order."""
+    out = {"SHAP": [], "IG": []}
+    for f in sorted((chain.results_dir() / "explain").glob("*.npz")):
+        if f.name.endswith(".part.npz"):
+            continue
+        d = np.load(f)
+        r = np.arange(len(d["field"]))
+        out["SHAP"].append(d["shap_months"][r, :, d["a_idx"]])
+        out["IG"].append(d["ig"][:, 0].sum(-1))
+    return {k: np.concatenate(v, 0) for k, v in out.items()}
+
+
+def month_auc() -> dict[str, np.ndarray]:
+    a = pd.read_csv(HERE / "reference" / "ee_block_auc.csv")
+    a = a[(a.scale == "month") & a.name.isin(PROPS)]
+    return {s: g.groupby("period").auc.max().reindex(MONTHS).to_numpy() for s, g in a.groupby("species")}
+
+
+def evidence_panel(ax, units, labels, auc, methods: dict, title: str):
+    """Left axis: each method's mean evidence scaled to its largest; right axis: the AUC (0.5 to 1)."""
+    ax2 = ax.twinx()
+    main = auc >= np.nanmax(auc) - C.TIE
+    ax2.bar(range(len(units)), auc - 0.5, bottom=0.5, color=[AUC_MAIN if m else AUC_BAR for m in main], width=0.75,
+            zorder=0, label="AUC (right axis; darker = main cue, within 0.02 of the best)")
+    ax2.set_ylim(0.5, 1.0)
+    ax2.set_ylabel("AUC", fontsize=8, color="#55554f")
+    ax2.tick_params(axis="y", labelsize=7)
+    ax.set_zorder(ax2.get_zorder() + 1)
+    ax.patch.set_visible(False)
+    low = -0.3
+    for m, v in methods.items():
+        if np.all(~np.isfinite(v)):
+            continue
+        sc = np.nanmax(np.abs(v)) or 1
+        ax.plot(range(len(units)), v / sc, marker="o", ms=3.5, lw=1.7, color=C.COLOR[m], label=m)
+        low = min(low, float(np.nanmin(v / sc)) - 0.08)
+    ax.axhline(0, color="#c3c2b7", lw=0.8)
+    ax.set_ylim(low, 1.1)                             # every value visible, IG's negative splits included
+    ax.set_ylabel("evidence (scaled to its largest)", fontsize=8)
+    ax.set_xticks(range(len(units)), labels, fontsize=7)
+    ax.tick_params(axis="y", labelsize=7)
+    ax.set_title(title, loc="left", fontsize=9.5)
+    return ax2
+
+
+def main() -> None:
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    C.style()
+    OUT.mkdir(parents=True, exist_ok=True)
+    df, X, total, _ = C.load()
+    for lv in C.METHODS:
+        X[lv]["Consensus"] = C.consensus(X, lv)
+    maps, mauc = C.auc_maps(), month_auc()
+    mv = month_values(df)
+    keep = df.explained_right.to_numpy() & df.species.isin(list(maps)).to_numpy()
+    F = pd.read_csv(C.FIG / "fields.csv.gz")
+
+    names = json.loads((chain.CELL / "results.json").read_text())["class_names"]
+    species_of, sidx = chain.species_of_classes(names)
+    cls_species = {n: species_of[sidx[k]] for k, n in enumerate(names)}
+    curves_f = chain.results_dir() / "phenology" / "s2_curves_2021.parquet"
+    curves = pd.read_parquet(curves_f) if curves_f.exists() else None
+    if curves is not None:
+        curves = curves[curves.year == 2021]
+        curves["cls"] = curves.crop.str.replace(" ", "_")
+    tr = pd.read_parquet(chain.results_dir() / "auc_map" / "fields.parquet",
+                         columns=["cls"] + [f"{m}_{b}" for m in MONTHS for b in ("B04", "B08")])
+    tr["name"] = [names[c] for c in tr.cls]
+    comp = {}
+    for n, g in tr.groupby("name"):
+        nd = np.stack([(g[f"{m}_B08"] - g[f"{m}_B04"]) / (g[f"{m}_B08"] + g[f"{m}_B04"]) for m in MONTHS], 1)
+        comp[n] = (np.nanmedian(nd, 0), len(g))
+
+    def verdict(s, lv):
+        g = F[(F.species == s) & (F.level == lv) & (F.method == "Consensus")]
+        h = g.hit.mean()
+        m, lo, hi = C.boot(g.d_rho.to_numpy())
+        v = "agrees" if lo > 0 and h >= 0.5 else ("partly" if lo > 0 or h >= 0.5 else "does not agree")
+        return v, h, m, lo, hi, C.chance(maps[s][lv])
+
+    sections = []
+    wlab = [w[:3] for w in C.WN]
+    for s in ORDER:
+        classes = [n for n in names if cls_species[n] == s]
+        explained = s in maps and (keep & (df.species == s).to_numpy()).sum() >= 5
+        if explained:
+            fig, axes = plt.subplots(2, 2, figsize=(13, 7.4), gridspec_kw={"hspace": 0.45, "wspace": 0.32})
+            sel = keep & (df.species == s).to_numpy()
+            n = int(sel.sum())
+            evidence_panel(axes[0, 0], C.WN, wlab, maps[s]["window"],
+                           {m: np.nanmean(X["window"][m][sel], 0) for m in ["Occlusion", "SHAP", "IG", "Drop"]},
+                           "(a) Three-month windows (labelled by their first month)")
+            evidence_panel(axes[0, 1], MONTHS, [m[0] for m in MONTHS], mauc[s],
+                           {m: np.nanmean(mv[m][sel], 0) for m in ["SHAP", "IG"]},
+                           "(b) Single months (SHAP and IG only)")
+            evidence_panel(axes[1, 0], PROPS, ["Vis", "RE", "NIR", "SWIR", "VV", "VH", "NDVI", "NDMI"],
+                           maps[s]["property"],
+                           {m: np.nanmean(X["property"][m][sel], 0) for m in ["Occlusion", "SHAP (groups)", "IG"]},
+                           "(c) Properties (SHAP: the six band groups only)")
+            ax = axes[1, 1]
+        else:
+            fig, ax = plt.subplots(figsize=(6.6, 3.6))
+            n = 0
+        # (d) NDVI 2021 per class
+        top_w = None
+        if explained:
+            vc = pd.Series([C.WN[int(np.nanargmax(X["window"]["Consensus"][i]))] for i in np.flatnonzero(sel)]).value_counts()
+            top_w = vc.index[0]
+            a, b = chain.WINDOWS[C.WN.index(top_w)]
+            ax.axvspan(MONTH_DOY[a] - 15, MONTH_DOY[b - 1] + 15, color="#e7e6e1", lw=0, zorder=0)
+            bw = C.WN[int(np.argmax(maps[s]["window"]))]
+            a2, b2 = chain.WINDOWS[C.WN.index(bw)]
+            ax.axvspan(MONTH_DOY[a2] - 15, MONTH_DOY[b2 - 1] + 15, fill=False, ec="#55554f", ls="--", lw=1, zorder=0)
+        handles = []
+        for k, cl in enumerate(classes):
+            col = CLASS_COLORS[k % 3]
+            label = cl.replace("_", " ")
+            if curves is not None and (curves.cls == cl).any():
+                g = curves[curves.cls == cl].sort_values("dekad_doy")
+                ax.fill_between(g.dekad_doy, g.NDVI_q25, g.NDVI_q75, color=col, alpha=0.15, lw=0)
+                ax.plot(g.dekad_doy, g.NDVI_median, color=col, lw=2)
+                label += f" ({int(g.n_parcels.max())} parcels"
+            else:
+                label += " (dense curve pending"
+            if cl in comp:
+                ax.plot(MONTH_DOY, comp[cl][0], color=col, lw=1, ls="--", marker=".", ms=4)
+                label += f"; {comp[cl][1]:,} training fields)"
+            else:
+                label += ")"
+            handles.append(Line2D([0], [0], color=col, lw=2, label=label))
+        handles += [Line2D([0], [0], color="#55554f", lw=1, ls="--", marker=".", label="monthly composites (what the model reads)")]
+        if explained:
+            handles += [Patch(color="#e7e6e1", label=f"the model's main window ({top_w})"),
+                        Patch(fill=False, ec="#55554f", ls="--", label=f"the best AUC window ({bw})")]
+        ax.set_xlim(60, 320)
+        ax.set_ylim(0, 1)
+        ax.set_xticks(MONTH_DOY[2:11], MONTHS[2:11], fontsize=7)
+        ax.set_ylabel("NDVI", fontsize=8)
+        ax.tick_params(axis="y", labelsize=7)
+        ax.set_title("(d) NDVI 2021 per class (dense Sentinel-2, median and middle half)", loc="left", fontsize=9.5)
+        ax.legend(handles=handles, frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(0, -0.12), ncol=1)
+        if explained:
+            h, l = axes[0, 0].get_legend_handles_labels()
+            h2, l2 = axes[0, 0].get_figure().axes[4].get_legend_handles_labels() if len(fig.axes) > 4 else ([], [])
+            meth = [Line2D([0], [0], color=C.COLOR[m], lw=1.7, marker="o", ms=3.5, label=m)
+                    for m in ["Occlusion", "SHAP", "IG", "Drop"]]
+            fig.legend(handles=meth + [Patch(color=AUC_BAR, label="AUC (right axis)"),
+                                       Patch(color=AUC_MAIN, label="AUC main cue (within 0.02 of the best)")],
+                       frameon=False, fontsize=8, loc="upper center", ncol=6, bbox_to_anchor=(0.5, 0.985))
+            fig.suptitle(f"{s} ({n} correctly predicted fields explained)", x=0.01, ha="left", y=1.03, fontsize=11,
+                         fontweight="bold")
+        else:
+            fig.suptitle(f"{s}: not explained (no correctly predicted field)", x=0.01, ha="left", y=1.04, fontsize=11,
+                         fontweight="bold")
+        stem = s.replace(" ", "_")
+        fig.savefig(OUT / f"{stem}.png")
+        plt.close(fig)
+
+        # text
+        if explained:
+            vw, hw, mw, lw_, hw_, cw = verdict(s, "window")
+            vp, hp, mp, lp, hp_, cp_ = verdict(s, "property")
+            mainw = [C.WN[k] for k in np.flatnonzero(maps[s]["window"] >= maps[s]["window"].max() - C.TIE)]
+            mainp = [PROPS[k] for k in np.flatnonzero(maps[s]["property"] >= maps[s]["property"].max() - C.TIE)]
+            tp = pd.Series([PROPS[int(np.nanargmax(X["property"]["Occlusion"][i]))] for i in np.flatnonzero(sel)]).value_counts().index[0]
+            txt = (f"**When:** {vw} (top window a main AUC window for {hw:.0%} of fields, {cw:.0%} by chance; ranking own "
+                   f"minus other maps {mw:+.2f} [{lw_:+.2f}, {hw_:+.2f}]). The model's main window is **{top_w}** "
+                   f"(AUC {maps[s]['window'][C.WN.index(top_w)]:.2f}); the main AUC windows are {', '.join(mainw)} "
+                   f"(best {maps[s]['window'].max():.2f}).  \n"
+                   f"**Which property:** {vp} ({hp:.0%}, {cp_:.0%} by chance; {mp:+.2f} [{lp:+.2f}, {hp_:+.2f}]). "
+                   f"Occlusion's main property is **{tp}** (AUC {maps[s]['property'][PROPS.index(tp)]:.2f}); the main "
+                   f"AUC properties are {', '.join(mainp)} (best {maps[s]['property'].max():.2f}).")
+        else:
+            txt = "No correctly predicted test field, so no explanation; only the NDVI curves are shown."
+        sections.append((s, stem, txt))
+
+    text = [HEAD]
+    for s, stem, txt in sections:
+        text += [f"## {s.capitalize()}\n", f"![{s}](figures/species/{stem}.png)\n", txt + "\n"]
+    text += [DENSE_NOTE, MAPS_SECTION, VERDICT_SECTION]
+    (HERE / "SPECIES.md").write_text("\n".join(text))
+    print(f"wrote SPECIES.md, {len(sections)} species; dense curves {'found' if curves is not None else 'pending'}")
+
+
+HEAD = """# Per species: windows, months, properties and the 2021 NDVI, against the AUC
+
+From the focused run ([REPORT.md](REPORT.md)); generated by `species_pages.py`. Species are ordered by how well the
+model's windows agree with the AUC map (agrees, partly, does not agree), the two unexplained species last.
+
+**How to read a figure.**
+
+- *Panels a to c*: each line is a method's mean evidence over the species' correctly predicted fields, scaled to its
+  largest value (left axis; below 0 = works against the species). The grey bars are the AUC of the same block (right
+  axis, 0.5 to 1): how well that block alone separates the species from the other crops in the training fields; the
+  darker bars are the main AUC cues (within 0.02 of the best). A window's or month's AUC is that of its best property, a
+  property's that of its best window.
+- *Panel b*: single months by SHAP and IG only; occlusion and drop were run on the three-month windows, not on single
+  months, in this run.
+- *Panel d*: the 2021 NDVI of each of the species' classes, from dense Sentinel-2 (every acquisition, cloud screened,
+  on a ten-day grid; the class median over parcels across Estonia with the middle half shaded, as in notebook 07); the
+  thin dashed line is the monthly composite the model reads (training fields). The grey band is the model's main
+  window, the dashed box the window with the best AUC.
+"""
+
+DENSE_NOTE = """## What the dense curves add
+
+The monthly composites the model reads follow the dense curves, but blur what happens within a month. Three examples
+from the figures above: winter rapeseed's NDVI dips in late May while it flowers yellow, then recovers in June; peas
+fall from about 0.8 in late June to 0.35 by late July as they ripen, where the composites show June 0.63 and July
+0.57; grassland dips in early July after the first cut and regrows from August. "Dried pulses / protein crops" stays
+green into the autumn like a forage, unlike peas and beans, which is part of why the model rarely gets it right.
+"""
+
+MAPS_SECTION = """## Window × property: the AUC map and the model's evidence
+
+![Window x property maps](figures/maps.png)
+
+Per species, the AUC of each window × property cell (left) beside the model's mean evidence on the same grid by
+occlusion and IG (dot: the top cell).
+
+**Why only occlusion and IG.** A cell is one property in one window, and only these two methods give a value for it:
+
+- **SHAP** was computed as two separate games, over the 12 months and over the 6 band groups. Neither splits into
+  window × property cells, and a game whose players are the 80 cells would need about 2,300 model runs per field
+  (against 238 for the two games), most of a day per chip on the hub GPU.
+- **Drop** marks a whole frame as not observed. TESSERA can lose all of Sentinel-2 or all of Sentinel-1 in a month, but
+  not one band group, so a cell such as "May-Jul red-edge" cannot be dropped.
+- **IG** is shown, but its split between correlated bands (red-edge against NIR, an index against its brightness) is
+  unstable; read its cells with that in mind.
+"""
+
+VERDICT_SECTION = """## Verdict
+
+![Verdict](figures/verdict.png)
+
+Per species and level, the consensus ranking's Spearman with the species' own AUC map minus with the other species'
+maps (dot, 95 % interval over fields), and at the right the share of fields whose top block is a main AUC cue. *Agrees*:
+the interval is above 0 and the share is at least half; *partly*: one of the two. Chance levels and the per-method
+verdicts are in [REPORT.md](REPORT.md).
+
+| species | windows | properties | cells |
+|---|---|---|---|
+| potatoes | **agrees** (97 %; chance 30 %) | partly (15 %) | partly (31 %) |
+| rapeseed | **agrees** (95 %; 20 %) | partly (0 %) | partly (0 %) |
+| oats | **agrees** (50 %; 20 %) | does not (0 %) | partly (0 %) |
+| maize | partly (70 %; 10 %) | **agrees** (80 %; 12 %) | partly (40 %) |
+| wheat | partly (10 %; 20 %) | **agrees** (52 %; 25 %) | **agrees** (50 %; 5 %) |
+| buckwheat | partly (15 %; 20 %) | partly (25 %) | partly (5 %) |
+| dry pulses | partly (42 %; 20 %) | does not (5 %) | partly (0 %) |
+| rye | does not (25 %; 20 %) | partly (18 %) | partly (0 %) |
+| barley | does not (2 %; 20 %) | does not (18 %) | does not (0 %) |
+| forage legumes | does not (0 %; 20 %) | does not (12 %) | does not (0 %) |
+| grassland | does not (26 %; 50 %) | partly (8 %) | does not (0 %) |
+"""
+
+
+if __name__ == "__main__":
+    main()
