@@ -11,7 +11,7 @@ with the baseline. Built by `unified.py` from the explanations already computed.
 | Species whose **windows** agree with the AUC map | TESSERA 3, baseline 6 | TESSERA 4, baseline 4 |
 | Species whose **properties** agree | TESSERA 2, baseline 3 | TESSERA 1, baseline 2 |
 | Species whose **cells** agree | TESSERA 1, baseline 2 | TESSERA 1, baseline 3 |
-| Pooled, own minus other maps: windows | TESSERA +0.06, baseline +0.06 | TESSERA +0.33, baseline +0.43 |
+| Pooled, own minus other maps: windows | TESSERA +0.059, baseline +0.064 | TESSERA +0.33, baseline +0.43 |
 | properties | TESSERA +0.16, baseline **+0.32** | TESSERA −0.05, baseline **+0.10** |
 | cells | TESSERA +0.12, baseline +0.15 | TESSERA +0.01, baseline **+0.17** |
 | TESSERA against the baseline, per field: windows | Spearman 0.84 (other fields of the species 0.70); same top window 57 % (chance 10 %) | 0.71 (0.40); 40 % |
@@ -29,4 +29,6 @@ with the baseline. Built by `unified.py` from the explanations already computed.
 
 **Caveats.** The two countries' pairs are different models: two-head in Estonia, crop-only in Portugal. Estonia's
 crop-only pair would match Portugal exactly; its U-Net (`results/kshot/EE_2021_rev/unet_r18_scratch_s2s1`) is not
-explained yet. Everything rests on one fit per model.
+explained yet. Everything rests on one fit per model. Verdicts near the threshold can move with small choices: TESSERA's
+wheat windows in Portugal are *partly* with the interval just above 0, and turn to *does not agree* if one species' map
+is left out of the other-maps baseline.

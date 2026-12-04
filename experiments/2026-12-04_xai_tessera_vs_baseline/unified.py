@@ -12,7 +12,7 @@
 
 **Fields.** One copy per parcel (a parcel crossing a chip edge was sampled in both chips; the copy with more interior
 pixels is kept). A species is shown for both models on the fields **both** predict correctly (by their explained
-scores), when it has 5 or more; otherwise for TESSERA alone, on its own correct fields. Blocks, methods, AUC map and
+scores), when it has 5 or more; otherwise for TESSERA alone, on its own correct fields, when it has 10 or more. Blocks, methods, AUC map and
 verdict rule are those of the source experiments: *agrees* = the interval of the consensus ranking's Spearman with the
 species' own map minus with the other species' maps is above 0, and the top block is a main AUC cue (within 0.02 of
 the best) for half the fields or more; *partly* = one of the two.
@@ -46,6 +46,7 @@ CLASS_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 AUC_BAR, AUC_MAIN = "#dcdbd5", "#b4b2a8"
 T_COL, U_COL = "#2a78d6", "#eb6834"
 MIN_FIELDS = 5
+MIN_ALONE = 10            # a species shown for TESSERA alone needs 10 fields (triticale, 5, is left out as before)
 TIE = 0.02
 LEVELS = ("window", "property", "cell")
 PLURAL = {"window": "windows", "property": "properties", "cell": "cells"}
@@ -213,8 +214,8 @@ def main(run: str) -> None:
     sp_shared = dt.species.to_numpy()[TI]
     sp_own = dt.species.to_numpy()
     both_sp = [s for s in maps if (sp_shared == s).sum() >= MIN_FIELDS]
-    tess_only = [s for s in maps if s not in both_sp and (okt & (sp_own == s)).sum() >= MIN_FIELDS]
-    others = sorted(set(both_sp) | set(tess_only))            # the species whose maps form the "other maps" baseline
+    tess_only = [s for s in maps if s not in both_sp and (okt & (sp_own == s)).sum() >= MIN_ALONE]
+    others = sorted(maps)          # the "other maps" baseline: every species with a map, whatever its test fields
 
     def fields_of(s: str, model: str) -> np.ndarray:
         """Row indices of model ``T`` or ``U`` for species ``s``: shared fields, or TESSERA's own if not shared."""
@@ -466,7 +467,7 @@ def main(run: str) -> None:
             h = np.concatenate([V[(mdl, s, lv)]["h"] for s in both_sp])
             m, lo, hi = CT.boot(d[np.isfinite(d)])
             row[f"{lab}: hit"] = f"{np.nanmean(h):.0%}"
-            row[f"{lab}: own − other maps"] = f"{m:+.2f} [{lo:+.2f}, {hi:+.2f}]"
+            row[f"{lab}: own − other maps"] = f"{m:+.3f} [{lo:+.3f}, {hi:+.3f}]"
         pooled.append(row)
     PT_ = pd.DataFrame(pooled)
     mp = []
@@ -546,7 +547,7 @@ def main(run: str) -> None:
              f"**Fields.** {len(dt)} explained fields after keeping one copy per parcel. {nb} are predicted correctly by both "
              f"models, in {ns} species with {MIN_FIELDS} or more; every comparison of the two models uses these. "
              + (f"Species the baseline never gets right ({', '.join(tess_only)}) are shown for TESSERA alone, on its own "
-                f"correct fields. " if tess_only else "")
+                f"correct fields ({MIN_ALONE} or more). " if tess_only else "")
              + "Blocks, methods, AUC map and verdict rule as in the source experiments.",
              "",
              "**How to read a species figure.** Solid lines with dots are TESSERA, dotted lines with open squares the "
