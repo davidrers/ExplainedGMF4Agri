@@ -48,7 +48,11 @@ runs every arm for one epoch on the pilot.
 
 **Results.** `results/transfer_de/DE_2021_transfer_country/`.
 
-**Report.** `poetry run python experiments/2026-12-03_transfer_de/report.py --chips DE_2021_transfer_country`,
-then `REPORT.md`.
+**Report.** `poetry run python experiments/2026-12-03_transfer_de/report.py --chips DE_2021_transfer_country`
+(the runner's scores) and `supported.py --chips DE_2021_transfer_country` (rescored from the stored predictions
+on the plan's species with support, decision 11), then `REPORT.md`.
 
-**Outcome.** Pending.
+**Outcome** (4 December 2026, [REPORT.md](REPORT.md)). On the 17 species with support, frozen TESSERA v2 maps
+Germany best at every budget: Macro-F1 per pixel 0.715, 0.681 and 0.626 at K = 100, 20 and 5 %, per parcel
+0.695, 0.663 and 0.602. TerraMind ties it per pixel at K = 100 % (0.711) but falls, with THOR and Prithvi, below
+the U-Net from scratch (0.675, 0.574, 0.543) at 20 % and 5 %. The ranking is Estonia's. One draw and one seed.
