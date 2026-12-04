@@ -13,7 +13,7 @@ over each window, and the band groups' exact Shapley values; IG summed over the 
 part of each pair for NDVI and NDMI. The **consensus** ranking is the mean of the methods' within-field ranks (windows:
 occlusion, SHAP, IG; properties and cells: occlusion, IG).
 
-**AUC per block** (``reference/ee_block_auc.csv``, the species against the rest, training fields): a cell is a
+**AUC per block** (``reference/<run>_block_auc.csv``, the species against the rest, training fields): a cell is a
 window x property (band group by its best band, or index); a window takes its best property, a property its best
 window. The **main cues** are the blocks within 0.02 AUC of the best, so that near ties count as one.
 
@@ -300,7 +300,7 @@ def main() -> None:
                       "main properties": ", ".join(mp), "main cells": int((g >= g.max() - TIE).sum()),
                       "best NDVI": maps[s]["grid"][:, PROPS.index("NDVI")].max(), "best EVI": maps[s]["evi"].max(),
                       "best NDMI": maps[s]["grid"][:, PROPS.index("NDMI")].max()})
-    T.append(("The Estonian AUC map on the blocks (main = within 0.02 of the best)", md(pd.DataFrame(arows))))
+    T.append((("The Estonian" if chain.RUN == "EE" else "The Portuguese") + " AUC map on the blocks (main = within 0.02 of the best)", md(pd.DataFrame(arows))))
 
     # ---- figure 1: verdict per species
     fig, axes = plt.subplots(1, 3, figsize=(12.5, 0.36 * len(sp_list) + 1.6), sharey=True)
@@ -383,6 +383,8 @@ def main() -> None:
     prof = []
     for s in sp_list:
         sel = keep & (df.species == s).to_numpy()
+        if not sel.any():
+            continue
         for lv in ("window", "property"):
             for m in ["Consensus"] + METHODS[lv]:
                 v = np.nanmean(X[lv][m][sel], 0)

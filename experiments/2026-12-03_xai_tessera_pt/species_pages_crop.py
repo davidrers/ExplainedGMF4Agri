@@ -60,7 +60,7 @@ SHORT = {"Visible": "Vis", "Red-edge": "RE", "NIR": "NIR", "SWIR": "SWIR", "VV":
 
 def month_auc() -> dict[str, tuple[np.ndarray, list[str]]]:
     """Per species: each month's AUC (its best property) and that property's short name."""
-    a = pd.read_csv(HERE / "reference" / "ee_block_auc.csv")
+    a = pd.read_csv(HERE / "reference" / f"{chain.RUN.lower()}_block_auc.csv")
     a = a[(a.scale == "month") & a.name.isin(PROPS)]
     out = {}
     for s, g in a.groupby("species"):
@@ -124,14 +124,14 @@ def main() -> None:
     names = res["class_names"]
     species_of, sidx = chain.species_of_classes(names)
     # the model's F1 on the test set: per species from the pixel confusion matrix (classes summed), per class pixel and parcel
-    conf = np.array(res["crop_metrics"]["confusion"], float)
+    met = json.loads((chain.results_dir() / "metrics.json").read_text())        # from metrics_crop.py
+    conf = np.array(met["pixel_confusion"], float)
     S = np.zeros((len(species_of), len(species_of)))
     for i in range(len(names)):
         for j in range(len(names)):
             S[sidx[i], sidx[j]] += conf[i, j]
     f1_species = dict(zip(species_of, 2 * np.diag(S) / np.maximum(S.sum(0) + S.sum(1), 1)))
-    f1_px = {c: res["crop_metrics"]["per_class"][c]["f1"] for c in names}
-    f1_pc = res["parcel_metrics"]["per_class_f1"]
+    f1_px, f1_pc = met["pixel_f1"], met["parcel_f1"]
     cls_species = {n: species_of[sidx[k]] for k, n in enumerate(names)}
     curves_f = BLOCKS_RESULTS / "phenology" / "s2_curves_2021.parquet" if chain.RUN == "EE" else Path("/nonexistent")
     curves = pd.read_parquet(curves_f) if curves_f.exists() else None
@@ -215,12 +215,13 @@ def main() -> None:
         if explained:
             handles += [Patch(color="#e7e6e1", label=f"the model's main window ({top_w})"),
                         Patch(fill=False, ec="#55554f", ls="--", label=f"the best AUC window ({bw})")]
-        ax.set_xlim(60, 320)
+        ax.set_xlim(*((60, 320) if curves is not None else (0, 365)))
         ax.set_ylim(0, 1)
-        ax.set_xticks(MONTH_DOY[2:11], MONTHS[2:11], fontsize=7)
+        ax.set_xticks(*((MONTH_DOY[2:11], MONTHS[2:11]) if curves is not None else (MONTH_DOY, MONTHS)), fontsize=7)
         ax.set_ylabel("NDVI", fontsize=8)
         ax.tick_params(axis="y", labelsize=7)
-        ax.set_title("(d) NDVI 2021 per class (dense Sentinel-2, median and middle half)", loc="left", fontsize=9.5)
+        ax.set_title("(d) NDVI 2021 per class " + ("(dense Sentinel-2, median and middle half)" if curves is not None
+                     else "(monthly composites, training fields, median)"), loc="left", fontsize=9.5)
         ax.legend(handles=handles, frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(0, -0.12), ncol=1)
         if explained:
             h, l = axes[0, 0].get_legend_handles_labels()
@@ -277,7 +278,7 @@ def main() -> None:
     text += ([DENSE_NOTE] if chain.RUN == "EE" else []) + [MAPS_SECTION.replace("figures/maps.png", f"figures/{chain.RUN}/maps.png"),
              VERDICT_HEAD.replace("figures/verdict.png", f"figures/{chain.RUN}/verdict.png"), C.md(pd.DataFrame(vrows)), ""]
     (HERE / f"SPECIES_{chain.RUN}.md").write_text("\n".join(text))
-    print(f"wrote SPECIES.md, {len(sections)} species; dense curves {'found' if curves is not None else 'pending'}")
+    print(f"wrote SPECIES_{chain.RUN}.md, {len(sections)} species; dense curves {'found' if curves is not None else 'pending'}")
 
 
 HEAD = """# Crop-only TESSERA, per species: windows, months, properties and the NDVI, against the AUC
@@ -298,10 +299,11 @@ the text below each figure gives each class's pixel and parcel F1.
   whole block, and the bars do not measure quite the same thing.
 - *Panel b*: single months by SHAP and IG only; occlusion and drop were run on the three-month windows, not on single
   months, in this run.
-- *Panel d*: the 2021 NDVI of each of the species' classes, from dense Sentinel-2 (every acquisition, cloud screened,
-  on a ten-day grid; the class median over parcels across Estonia with the middle half shaded, as in notebook 07); the
-  thin dashed line is the monthly composite the model reads (training fields). The grey band is the model's main
-  window, the dashed box the window with the best AUC.
+- *Panel d*: the 2021 NDVI of each of the species' classes. For Estonia, from dense Sentinel-2 (every acquisition,
+  cloud screened, on a ten-day grid; the class median over parcels across Estonia with the middle half shaded, as in
+  notebook 07), with the monthly composite the model reads as a thin dashed line (training fields). For Portugal no
+  dense curves were pulled: the line is the monthly composite the model reads, the median over the training fields.
+  The grey band is the model's main window, the dashed box the window with the best AUC.
 """
 
 DENSE_NOTE = """## What the dense curves add

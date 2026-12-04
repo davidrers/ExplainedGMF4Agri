@@ -4,7 +4,7 @@
 
 One field per species: among the fields predicted correctly with p >= 0.95 (p = the field's species probability,
 geometric mean over its interior), the one with the most interior pixels. For each, every method's main window,
-property and cell, and the AUC of that block in the species' map (``reference/ee_block_auc.csv``; a window's AUC is
+property and cell, and the AUC of that block in the species' map (``reference/<run>_block_auc.csv``; a window's AUC is
 its best property's, a property's its best window's), beside the species' main AUC cues. Above them, the same for
 all correctly predicted fields. Writes ``FIELD_CASES.md`` and ``figures/fields/``.
 """
@@ -103,7 +103,7 @@ def main() -> None:
     ref = panel_values(mf["baseline"][None])[0]
     tr = pd.read_parquet((BLOCKS_RESULTS if chain.RUN == "EE" else chain.results_dir()) / "auc_map" / "fields.parquet")
     cols = [f"{m}_{b}" for m in chain.MONTHS for b in FEAT]
-    sp_order = [s for s in df.species.value_counts().index if s in maps]
+    sp_order = [s for s in df.species.value_counts().index if s in maps and (keep & (df.species == s).to_numpy()).any()]
     cases, glance = [], []
     for s in sp_order:
         sel = keep & (df.species == s).to_numpy()

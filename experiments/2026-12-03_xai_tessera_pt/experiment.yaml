@@ -10,3 +10,5 @@ sample:
 methods:
   shap_permutations: 16
   ig_steps: 32
+  net_batch: 8               # Portugal's U-Net baseline only: fields per forward pass
+  ig_batch: 2                # Portugal's U-Net baseline only: fields per IG pass (the backward)

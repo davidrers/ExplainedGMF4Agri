@@ -10,9 +10,10 @@ zone's season (Q5): the same crops in Estonia (temperate, cool) and Portugal (Me
 |---|---|---|
 | `PT` | Portugal's in-country model of the transfer plan: frozen TESSERA v2 Medium + per-pixel MLP, K = 100 %, 21 species (`results/transfer_pt_fr/PT_2021_transfer_country/tessera_v2_medium/P100_draw0_seed0`, from `experiments/2026-12-03_transfer_pt_fr`) | 0.457 |
 | `EE` | Estonia's crop-only TESSERA arm of the main workflow, the same architecture (`results/kshot/EE_2021_rev/tessera_v2_medium/P100_draw0_seed0`) | 0.618 |
+| `PT_unet` | Portugal's baseline of the transfer plan: a ResNet-18 U-Net trained from scratch on the 168 monthly S2 + S1 channels, K = 100 % (`results/transfer_pt_fr/PT_2021_transfer_country/unet_r18_scratch_s2s1/P100_draw0_seed0`) | 0.315 |
 
 These are crop-only models: the two-head Estonian model of the earlier runs has no Portuguese counterpart. No
-retraining; the core is imported, not changed. Portugal's U-Net baseline is added once its training ends.
+retraining; the core is imported, not changed.
 
 ## Design
 
@@ -24,6 +25,14 @@ retraining; the core is imported, not changed. Portugal's U-Net baseline is adde
 | Fields | Portugal: correctly predicted test fields, 40 per species where available, at most 3 per species and chip (483 fields, 73 chips); Estonia: the focused run's 440 |
 | Chain check | each model's predictions recomputed on 300 test chips against its stored `predictions_test.npz`; **pass: fp32 pixels ≥ 99.0 %, parcels ≥ 99.5 %**, set before the check |
 | Q5 | `zones.py`: for the species explained in both countries, the model's main window and the main AUC window in each, and whether the model's shift follows the AUC's |
+| Baseline | as `experiments/2026-12-03_xai_unet_baseline` (`*_unet_pt.py`, `models_pt.py`): the Portuguese TESSERA run's 483 fields, each model analysed on the fields it predicts correctly (254 for both by the stored predictions), the two compared on the fields both get right; the same reference (asserted equal on the 12 shared inputs); B01 and B09 as an Atmospheric property, no drop, chip-scope occlusion beside field scope |
+| Test scores | `metrics_crop.py`: confusion matrix, pixel and parcel F1 per class from each fit's stored predictions (the crop-only fits store none); asserted equal to the logged pixel Macro-F1 and, for Estonia, the stored parcel one |
 
-**Outputs:** `REPORT.md`; `SPECIES_PT.md`, `SPECIES_EE.md`; `FIELD_CASES_PT.md`, `FIELD_CASES_EE.md`; `figures/{PT,EE}/`,
-`figures/zones.png`. **Outcome.** Not run yet.
+**Steps:** `step0_crop.py` / `step0_unet_pt.py` (mean field, chain check), `blocks_crop.py` / `blocks_unet_pt.py`
+(pilot, then every chip: `run_hub.sh`, `run_hub_unet.sh`), then the outputs (`run_hub.sh`, `finish_unet.sh`).
+
+**Chain checks (fp32, 300 test chips):** Portugal TESSERA 99.85 % of pixels, 99.87 % of parcels; Estonia TESSERA
+99.63 % / 99.93 %; Portugal U-Net 99.994 % / 100 %. All pass.
+
+**Outputs:** `REPORT.md`; `SPECIES_{PT,EE,PT_unet}.md`; `FIELD_CASES_{PT,EE,PT_unet}.md`; `figures/{PT,EE,PT_unet}/`,
+`figures/zones.png`. **Outcome.** Running.
