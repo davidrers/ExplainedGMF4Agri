@@ -35,4 +35,19 @@ retraining; the core is imported, not changed.
 99.63 % / 99.93 %; Portugal U-Net 99.994 % / 100 %. All pass.
 
 **Outputs:** `REPORT.md`; `SPECIES_{PT,EE,PT_unet}.md`; `FIELD_CASES_{PT,EE,PT_unet}.md`; `figures/{PT,EE,PT_unet}/`,
-`figures/zones.png`. **Outcome.** Running.
+`figures/zones.png`, `figures/zones_shift.png`, `figures/zones_profiles.png`; `same_fields.py` (both Portuguese models on
+the same fields).
+
+**Outcome (4 December 2026, [REPORT.md](REPORT.md)).**
+
+- **Timing agrees for about a third of the crops.** Portugal's TESSERA agrees with Portugal's AUC map on windows for
+  3 of 12 species: grassland, oats and vineyards. Estonia's crop-only arm agrees for 4 of 11.
+- **Properties carry no species-specific signal in Portugal** (pooled own minus other −0.05).
+- **Only wheat clearly moves its evidence with the season.** It moves 1.0 to 1.4 months earlier in Portugal, against
+  1.5 months for its AUC. Maize stays put, as its AUC does; oats barely moves; for barley, grassland and dry pulses
+  the methods disagree.
+- **Portugal's U-Net follows the map more closely.** On the same 233 fields it beats TESSERA at every level (windows
+  +0.45 against +0.33, properties +0.11 against −0.05). The two models share a field's windows (Spearman 0.71
+  against 0.41 for other fields of the species).
+- **Duplicated parcels were removed.** 18 parcels sampled twice across chip edges, with no verdict change. Estonia's
+  sample has 12, which the earlier Estonian XAI reports share.

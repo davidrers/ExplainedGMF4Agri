@@ -15,11 +15,17 @@ predictions; Estonia's by the two-head model's, so Estonia's fields are also req
 model's stored predictions (majority vote over the field's pixels, as the sample did). Species with a map in both
 countries and 10 such fields or more in a country.
 
+**Second test, the season's shift (added after the first, which reacts to competitor-driven dips in a map as much as
+to the season).** Per field, the centre month of its positive evidence: the windows' centre months weighted by the
+evidence clipped at 0 (occlusion, SHAP and drop apart; the consensus is a rank and has no magnitude). Per species, the
+shift of the mean centre from Estonia to Portugal with a 95 % bootstrap interval, against the shift of the centre of
+the main AUC windows (within 0.02 of the best). The model moves with the season when both shift the same way.
+
 **Caveat.** Each map is the species against the rest of its own country: Portugal's rest is olive, vineyards and
 orchards, Estonia's cereals and grassland. A difference between the maps is part phenology, part competitors.
 
 Reads ``figures/{EE,PT}/window_values.npz`` (from `compare_crop.py`) and ``reference/{ee,pt}_block_auc.csv``. Writes
-``figures/zones.png``, ``figures/zones_profiles.png`` and ``figures/zones.md``.
+``figures/zones.png``, ``figures/zones_profiles.png``, ``figures/zones_shift.png`` and ``figures/zones.md``.
 """
 
 from __future__ import annotations
@@ -40,6 +46,13 @@ METHODS = ["Consensus", "Occlusion", "SHAP", "IG", "Drop"]
 COUNTRY = {"EE": "Estonia", "PT": "Portugal"}
 OTHER = {"EE": "PT", "PT": "EE"}
 TIE = 0.02
+MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def month_label(x: float) -> str:
+    """A centre month index (0 = Jan) as a month, or a pair of months for a half."""
+    m, fr = int(np.floor(x)), x - np.floor(x)
+    return MONTHS3[m] if fr < 0.25 else (f"{MONTHS3[m]}/{MONTHS3[m + 1]}" if fr < 0.75 else MONTHS3[m + 1])
 MIN_FIELDS = 10
 EE_CELL = REPO / "results/kshot/EE_2021_rev/tessera_v2_medium/P100_draw0_seed0"
 EE_CHIPS = REPO / "data/eurocrops_chips/EE_2021_rev/chips"
@@ -211,9 +224,53 @@ def main() -> None:
     fig.savefig(FIG / "zones_profiles.png")
     plt.close(fig)
 
+    # second test: the shift of the evidence's centre month
+    centre = np.arange(10) + 1.0                                   # window k covers months k..k+2 (0 = Jan)
+    cen = lambda P: (np.clip(P, 0, None) * centre).sum(1) / np.maximum(np.clip(P, 0, None).sum(1), 1e-9)  # noqa: E731
+    rng = np.random.default_rng(0)
+    crow = []
+    for s in shared:
+        if min((D[r]["species"] == s).sum() for r in ("EE", "PT")) < MIN_FIELDS:
+            continue
+        mc = {r: np.flatnonzero(maps[r][s] >= maps[r][s].max() - TIE).mean() + 1 for r in ("EE", "PT")}
+        row = {"species": s, "AUC shift": mc["PT"] - mc["EE"],
+               "main AUC windows, centre": f"EE {month_label(mc['EE'])}, PT {month_label(mc['PT'])}"}
+        for m in ("Occlusion", "SHAP", "Drop"):
+            c = {r: cen(D[r][m][D[r]["species"] == s]) for r in ("EE", "PT")}
+            b = [rng.choice(c["PT"], len(c["PT"])).mean() - rng.choice(c["EE"], len(c["EE"])).mean() for _ in range(2000)]
+            row[m] = (c["PT"].mean() - c["EE"].mean(), np.percentile(b, 2.5), np.percentile(b, 97.5),
+                      c["EE"].mean(), c["PT"].mean())
+        crow.append(row)
+
+    fig, ax = plt.subplots(figsize=(8.5, 0.6 * len(crow) + 1.7))
+    mcol = {"Occlusion": "#2a78d6", "SHAP": "#1baf7a", "Drop": "#eb6834"}
+    for k, row in enumerate(crow):
+        ax.plot(row["AUC shift"], k, marker="D", color="#3a3a37", ms=7, ls="none", label="main AUC windows" if k == 0 else None,
+                zorder=3)
+        for j, m in enumerate(("Occlusion", "SHAP", "Drop")):
+            d, lo, hi = row[m][:3]
+            y = k + (j - 1) * 0.22
+            ax.plot([lo, hi], [y, y], color=mcol[m], lw=2)
+            ax.plot(d, y, "o", color=mcol[m], ms=5, label=m if k == 0 else None)
+    ax.axvline(0, color="#c3c2b7", lw=1)
+    ax.set_yticks(range(len(crow)), [r["species"] for r in crow])
+    ax.invert_yaxis()
+    ax.set_xlabel("shift from Estonia to Portugal, in months (below 0 = earlier in Portugal)")
+    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    ax.set_title("Does the evidence move with the season? Centre month of the positive evidence (mean, 95 % interval)",
+                 loc="left", fontsize=10)
+    fig.savefig(FIG / "zones_shift.png")
+    plt.close(fig)
+    CT = pd.DataFrame([{"species": r["species"], "main AUC windows, centre": r["main AUC windows, centre"],
+                        "AUC shift (months)": f"{r['AUC shift']:+.1f}",
+                        **{f"{m}: EE → PT (shift)": f"{month_label(r[m][3])} → {month_label(r[m][4])} "
+                           f"({r[m][0]:+.1f} [{r[m][1]:+.1f}, {r[m][2]:+.1f}])" for m in ("Occlusion", "SHAP", "Drop")}}
+                       for r in crow])
+
     fmt = lambda df: df.assign(**{c: df[c].map(lambda v: f"{v:+.2f}") for c in ("own", "other", "diff", "lo", "hi")})  # noqa: E731
-    text = (f"Species with a map in both countries: {', '.join(shared)}.\n\n" + C.md(S) + "\n\n### Per method\n\n"
-            + C.md(fmt(M)) + "\n")
+    text = (f"Species with a map in both countries: {', '.join(shared)}.\n\n### Own map against the other country's map\n\n"
+            + C.md(S) + "\n\n### The season's shift: centre month of the positive evidence\n\n" + C.md(CT)
+            + "\n\n### Own map against the other country's map, per method\n\n" + C.md(fmt(M)) + "\n")
     (FIG / "zones.md").write_text(text)
     print(text)
 

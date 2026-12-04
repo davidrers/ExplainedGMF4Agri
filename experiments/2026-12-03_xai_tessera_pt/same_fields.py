@@ -56,11 +56,24 @@ def main() -> None:
         rows.append(row)
     T = pd.DataFrame(rows)
     n_sp = len(T)
+    sp_in = set(T.species)
+    prow = []
+    for lv in ("window", "property", "cell"):
+        row = {"level": C.PLURAL[lv]}
+        for r, label in (("PT", "TESSERA"), ("PT_unet", "U-Net")):
+            g = F[r][(F[r].level == lv) & F[r].key.isin(both) & F[r].species.isin(sp_in)]
+            m, lo, hi = C.boot(g.d_rho.to_numpy())
+            row[f"{label}: hit"] = f"{g.hit.mean():.2f} (other maps {g.hit_other.mean():.2f})"
+            row[f"{label}: own - other"] = f"{m:+.2f} [{lo:+.2f}, {hi:+.2f}]"
+        prow.append(row)
+    P = pd.DataFrame(prow)
     summary = "; ".join(f"{C.PLURAL[lv]}: TESSERA {tally['PT'][lv]} of {n_sp}, U-Net {tally['PT_unet'][lv]} of {n_sp}"
                         for lv in ("window", "property", "cell"))
     text = (f"Fields both models predict correctly: {len(both)}; species with {MIN_FIELDS} or more: {n_sp}.\n\n"
             f"Species that agree, on the same fields: {summary}.\n\n"
-            "In brackets: hit share; own minus other Spearman with its 95 % interval.\n\n" + C.md(T) + "\n")
+            "In brackets: hit share; own minus other Spearman with its 95 % interval.\n\n" + C.md(T) + "\n\n"
+            f"### Pooled over these species ({int(F['PT'][F['PT'].key.isin(both) & F['PT'].species.isin(sp_in)].key.nunique())} fields)\n\n"
+            + C.md(P) + "\n")
     (HERE / "figures" / "PT_unet" / "same_fields.md").write_text(text)
     print(text)
 
