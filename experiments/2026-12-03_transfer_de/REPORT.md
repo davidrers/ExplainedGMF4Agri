@@ -7,8 +7,8 @@ every budget**: Macro-F1 per pixel 0.715, 0.681 and 0.626 at K = 100, 20 and 5 %
 
 - **At K = 100 %, TerraMind ties TESSERA per pixel** (0.711 against 0.715) but not per parcel (0.628 against 0.695).
 - **At K = 20 % and 5 %, the three token-grid models fall below the U-Net from scratch**, by up to 0.14 at 5 %.
-- **The pattern is Estonia's.** In all of Estonia at 45 epochs, TESSERA also led at low K, with the U-Net second
-  and the token-grid models last, and TerraMind was level with or above TESSERA at K = 100 %.
+- **The pattern is Estonia's.** In all of Estonia at 45 epochs, TerraMind led at K = 100 %, TESSERA led at 20 %
+  and 5 %, and at 5 % the U-Net was second and the token-grid models last.
 
 Every cell is one draw and one seed, so differences of a few hundredths are not established.
 
@@ -139,9 +139,9 @@ Durum wheat (8 parcels drawn) and sunflower (5) are left blank. All K are in `fi
 **TESSERA's lead under scarcity is the clearest result, and it repeats Estonia.**
 - In all of Estonia at 45 epochs, frozen TESSERA v2 also led at K = 5 %, with the U-Net second and the token-grid
   models last (CLAUDE.md, the main workflow's grid).
-- Germany has the same order at K = 5 % and 20 %, on another country's crops, with another species list, and with a
-  fifth of Estonia's training chips (1,074 against 4,898) but a similar number of trainable parcels (80,096 against
-  86,909).
+- Germany has the same order at K = 5 %, and TESSERA leads at 20 % as well. That holds on another country's crops,
+  with another species list, and with a fifth of Estonia's training chips (1,074 against 4,898) but a similar
+  number of trainable parcels (80,096 against 86,909).
 - TESSERA's margin over the U-Net, about 0.08 to 0.11 at K ≤ 20 %, is the result least likely to be seed noise,
   though no spread has been measured yet.
 - Its margin over the token-grid models at K = 5 % is 0.20 to 0.22, which is larger still.
@@ -158,7 +158,10 @@ numbers, as in Estonia (pipeline.md section 10).
 - The token-grid models' parcel scores are 0.03 to 0.08 below their pixel scores. A plausible cause, not tested here: their
   predictions are decoded from 160 m tokens and may blur across field edges, so a parcel's majority vote picks up
   its neighbours' classes.
-- On the runner's scores, TESSERA even scores higher per parcel than per pixel at K = 20 % and 5 %.
+- On the runner's scores TESSERA looks higher per parcel than per pixel at K = 20 % and 5 %. That comes from the
+  class set, not the vote: its pixel score includes the absent species it predicts on a few pixels, each at
+  F1 = 0, and the parcel vote removes them. On a fixed class set it is lower per parcel, like every arm (0.627
+  against 0.614 at 20 %, 0.572 against 0.565 at 5 %, every species with a test parcel).
 - This matches the parcel experiment on Estonia (`experiments/2026-10-16_parcel_metric`).
 
 **For the transfer plan,** this is the home score of the German country model:
