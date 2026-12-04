@@ -13,14 +13,14 @@ Species with a map in both countries: barley, dry pulses, grassland, maize, oats
 
 ### The season's shift: centre month of the positive evidence
 
-| species | main AUC windows, centre | AUC shift (months) | Occlusion: EE → PT (shift) | SHAP: EE → PT (shift) | Drop: EE → PT (shift) |
-|---|---|---|---|---|---|
-| barley | EE Jul/Aug, PT Aug/Sep | +1.0 | May/Jun → May/Jun (+0.1 [-0.3, +0.4]) | May → Jun (+1.1 [+0.9, +1.4]) | Jun/Jul → May/Jun (-0.7 [-1.1, -0.4]) |
-| dry pulses | EE May, PT Jun/Jul | +1.5 | Jun → May/Jun (-0.7 [-1.3, -0.1]) | Jun → Jun (+0.1 [-0.2, +0.5]) | Jun/Jul → May/Jun (-0.9 [-1.6, -0.2]) |
-| grassland | EE Sep, PT Jul/Aug | -1.5 | Jun/Jul → Jul (+0.4 [+0.0, +0.7]) | Jun/Jul → Jul (+0.6 [+0.3, +0.9]) | Jun → May/Jun (-0.6 [-1.0, -0.1]) |
-| maize | EE Aug, PT Aug | +0.0 | Jul/Aug → Jul (-0.4 [-0.5, -0.2]) | Jul/Aug → Jul (-0.4 [-0.6, -0.3]) | Aug → Aug (-0.2 [-0.5, +0.0]) |
-| oats | EE Jun/Jul, PT Apr | -2.5 | Jun → May/Jun (-0.6 [-0.9, -0.3]) | May/Jun → May/Jun (+0.2 [+0.1, +0.4]) | Jun/Jul → Jun (-0.5 [-0.9, -0.1]) |
-| wheat | EE May/Jun, PT Apr | -1.5 | Jul → May/Jun (-1.4 [-1.9, -1.0]) | Jul/Aug → Jun (-1.2 [-1.5, -1.0]) | Jun/Jul → May/Jun (-1.0 [-1.3, -0.6]) |
+| species | NDVI peak | NDVI peak shift | AUC range | AUC centre | AUC shift (months) | Occlusion: EE → PT (shift) | SHAP: EE → PT (shift) | Drop: EE → PT (shift) |
+|---|---|---|---|---|---|---|---|---|
+| barley | EE Jun, PT Mar | -3 | EE 0.17, PT 0.18 | EE Jul/Aug, PT Jul/Aug | +0.0 | May/Jun → May/Jun (+0.1 [-0.3, +0.4]) | May → Jun (+1.1 [+0.9, +1.4]) | Jun/Jul → May/Jun (-0.7 [-1.1, -0.4]) |
+| dry pulses | EE Jun, PT Feb | -4 | EE 0.17, PT 0.12 | EE May/Jun, PT Jul | +1.3 | Jun → May/Jun (-0.7 [-1.3, -0.1]) | Jun → Jun (+0.1 [-0.2, +0.5]) | Jun/Jul → May/Jun (-0.9 [-1.6, -0.2]) |
+| grassland | EE Jun, PT Mar | -3 | EE 0.08, PT 0.09 | EE Jul/Aug, PT Jul/Aug | (+0.0, no clear peak) | Jun/Jul → Jul (+0.4 [+0.0, +0.7]) | Jun/Jul → Jul (+0.6 [+0.3, +0.9]) | Jun → May/Jun (-0.6 [-1.0, -0.1]) |
+| maize | EE Aug, PT Aug | +0 | EE 0.24, PT 0.29 | EE Jun/Jul, PT Aug | +1.3 | Jul/Aug → Jul (-0.4 [-0.5, -0.2]) | Jul/Aug → Jul (-0.4 [-0.6, -0.3]) | Aug → Aug (-0.2 [-0.5, +0.0]) |
+| oats | EE Jun, PT Mar | -3 | EE 0.15, PT 0.07 | EE Jun, PT May/Jun | (-0.1, no clear peak) | Jun → May/Jun (-0.6 [-0.9, -0.3]) | May/Jun → May/Jun (+0.2 [+0.1, +0.4]) | Jun/Jul → Jun (-0.5 [-0.9, -0.1]) |
+| wheat | EE Jun, PT Mar | -3 | EE 0.20, PT 0.10 | EE Jun/Jul, PT Jun | (-0.6, no clear peak) | Jul → May/Jun (-1.4 [-1.9, -1.0]) | Jul/Aug → Jun (-1.2 [-1.5, -1.0]) | Jun/Jul → May/Jun (-1.0 [-1.3, -0.6]) |
 
 ### Own map against the other country's map, per method
 

@@ -8,13 +8,18 @@
   fallow. Properties carry no species-specific signal: pooled over species, the ranking follows the species' own map
   no better than the other species' maps (−0.05). The two property agreements (maize, dry pulses) are close to chance.
   Estonia's crop-only arm, the same architecture, agrees on windows for 4 of 11 species and on properties for 1. In
-  both countries the model's timing agrees for about a third of the crops, and the property rarely.
-- **Does the evidence move with the season (Q5)?** Clearly only for **wheat**. Its evidence moves 1.0 to 1.4 months
-  earlier in Portugal under all three methods, close to the 1.5-month shift of its best AUC windows. Maize stays in
-  July to August in both countries, as its AUC does. Oats moves at most 0.6 month where its AUC moves 2.5. For barley,
-  grassland and dry pulses the methods disagree with each other. The stricter whole-profile test finds no species that
-  follows its own country's map in both countries; that test also reacts to competitor-driven dips in a map, so it
-  says less about the season.
+  both countries the model's timing agrees for a quarter to a third of the crops, and the property rarely.
+- **Does the evidence move with the season (Q5)? Mostly not.** The crops' green season comes 3 months earlier in
+  Portugal for wheat, barley, oats and grassland, and 4 for dry pulses (their NDVI peaks in March or February, against
+  June in Estonia). Maize peaks in August in both.
+  - **Wheat** is the only crop whose evidence moves the right way under all three methods: 1.0 to 1.4 months earlier,
+    less than half the green season's shift.
+  - **Maize**, whose season does not move, keeps its evidence in July to August.
+  - **Oats, barley, grassland and dry pulses** move little, or the methods disagree on the direction.
+
+  The model keeps its evidence in late spring and early summer in both zones. In Portugal that is when the winter
+  cereals' NDVI falls after the March peak. This shift test was added after the first zone test, and the AUC maps
+  turned out to be a poor seasonal reference: they move with each country's competitors as much as with the crop.
 - **Portugal's U-Net baseline.** The baseline is much weaker than TESSERA: pixel Macro-F1 0.315 against 0.457. It gets
   250 of the 465 explained fields right. **On the same 233 fields, it follows Portugal's AUC map more closely than
   TESSERA at every level**:
@@ -142,32 +147,40 @@ also required to be right by its crop-only model's stored predictions, as Portug
 ranking (consensus, left axis); the bars are the country's own AUC per window (right axis, darker = main windows); the
 dashed line is the other country's AUC for the same species. Windows are labelled by their first month.
 
-**The season's shift.** Per field, the centre month of its positive evidence (the windows' centre months weighted by
-their evidence), compared between the two countries:
+**The season's shift (added after the first test below, which reacts to competitor-driven dips in a map).** Per field,
+the centre month of its positive evidence: the windows' centre months weighted by their evidence. It is compared
+between the two countries against two references:
+
+- **The crop's own season:** the month of its median NDVI peak in each country's training fields, from the composites
+  the model reads.
+- **The AUC map's centre, by the same weighting:** the windows' centre months weighted by the AUC above the map's
+  lowest window. A map whose range is under 0.10 has no clear peak, and its shift is not read.
 
 ![Shift of the evidence from Estonia to Portugal](figures/zones_shift.png)
 
-| species | main AUC windows, centre | AUC shift | occlusion, EE → PT | SHAP | drop |
+| species | NDVI peak, EE → PT (shift) | AUC map range; shift | occlusion, EE → PT | SHAP | drop |
 |---|---|---|---|---|---|
-| wheat | EE May/Jun, PT Apr | −1.5 | Jul → May/Jun (−1.4 [−1.9, −1.0]) | −1.2 [−1.5, −1.0] | −1.0 [−1.3, −0.6] |
-| oats | EE Jun/Jul, PT Apr | −2.5 | Jun → May/Jun (−0.6 [−0.9, −0.3]) | +0.2 [+0.1, +0.4] | −0.5 [−0.9, −0.1] |
-| maize | EE Aug, PT Aug | 0.0 | Jul/Aug → Jul (−0.4 [−0.5, −0.2]) | −0.4 [−0.6, −0.3] | −0.2 [−0.5, +0.0] |
-| barley | EE Jul/Aug, PT Aug/Sep | +1.0 | May/Jun → May/Jun (+0.1 [−0.3, +0.4]) | +1.1 [+0.9, +1.4] | −0.7 [−1.1, −0.4] |
-| grassland | EE Sep, PT Jul/Aug | −1.5 | Jun/Jul → Jul (+0.4 [+0.0, +0.7]) | +0.6 [+0.3, +0.9] | −0.6 [−1.0, −0.1] |
-| dry pulses | EE May, PT Jun/Jul | +1.5 | Jun → May/Jun (−0.7 [−1.3, −0.1]) | +0.1 [−0.2, +0.5] | −0.9 [−1.6, −0.2] |
+| wheat | Jun → Mar (−3) | 0.20 / 0.10; no clear peak in PT | Jul → May/Jun (−1.4 [−1.9, −1.0]) | −1.2 [−1.5, −1.0] | −1.0 [−1.3, −0.6] |
+| oats | Jun → Mar (−3) | 0.15 / 0.07; no clear peak in PT | Jun → May/Jun (−0.6 [−0.9, −0.3]) | +0.2 [+0.1, +0.4] | −0.5 [−0.9, −0.1] |
+| barley | Jun → Mar (−3) | 0.17 / 0.18; +0.0 | May/Jun → May/Jun (+0.1 [−0.3, +0.4]) | +1.1 [+0.9, +1.4] | −0.7 [−1.1, −0.4] |
+| grassland | Jun → Mar (−3) | 0.08 / 0.09; no clear peak | Jun/Jul → Jul (+0.4 [+0.0, +0.7]) | +0.6 [+0.3, +0.9] | −0.6 [−1.0, −0.1] |
+| dry pulses | Jun → Feb (−4) | 0.17 / 0.12; +1.3 | Jun → May/Jun (−0.7 [−1.3, −0.1]) | +0.1 [−0.2, +0.5] | −0.9 [−1.6, −0.2] |
+| maize | Aug → Aug (0) | 0.24 / 0.29; +1.3 | Jul/Aug → Jul (−0.4 [−0.5, −0.2]) | −0.4 [−0.6, −0.3] | −0.2 [−0.5, +0.0] |
 
 **What it means.**
 
-- **Wheat moves with the season.** All three methods move its evidence 1.0 to 1.4 months earlier in Portugal. Its
-  main AUC windows move 1.5 months.
-- **Maize stays, and so does its AUC.** It is a summer crop in both countries, separated in July to September. The
-  model's evidence moves about two weeks earlier at most.
-- **Oats barely moves.** Its AUC moves two and a half months earlier, to the Portuguese spring. The model's evidence
-  is in April to June in both countries; it moves at most 0.6 month, and SHAP does not move it at all.
-- **Barley, grassland and dry pulses: no answer.** The methods move the evidence in opposite directions. The AUC
-  shifts for these crops are also the least seasonal. Portuguese barley is best separated in late summer, probably
-  after harvest and against irrigated or permanent competitors. Estonian grassland is best separated late in the
-  season, against the harvested cereals.
+- **Against the crop's season, only wheat moves, and not far.** Its green peak comes 3 months earlier in Portugal. Its
+  evidence moves 1.0 to 1.4 months earlier, under every method.
+- **Maize matches.** Its season does not move; its evidence moves by two weeks at most.
+- **Oats, barley, grassland and dry pulses barely follow.** Their seasons move 3 to 4 months. Their evidence moves at
+  most 0.9 month earlier, and the methods disagree on the direction for barley and grassland.
+- **Where the evidence sits.** In both countries the model keeps it in late spring and early summer, May to July. In
+  Portugal that is after the winter cereals' green peak: wheat's NDVI falls from 0.80 in March to 0.24 in June, when
+  the crop ripens. The model may read ripening and harvest rather than the green peak, and that timing differs less
+  between the zones. This is an interpretation, not a test.
+- **The AUC maps are no clean clock.** By the same weighting, their centres do not move earlier for any crop with a
+  clear peak. Portugal's wheat and oats maps are nearly flat (ranges 0.10 and 0.07). The maize and dry pulses maps
+  move later, pulled by competitor effects such as Estonian maize's bare soil in spring.
 
 **The stricter test: does a field's whole ranking follow its own country's map more than the other's?**
 
@@ -218,7 +231,8 @@ Pooled over these fields (own minus other maps, 95 % interval):
 **What it means.**
 
 - **Same fields, different crops.** Counted by species, the two models tie on windows (4 of 9 each) and the U-Net is
-  ahead on properties (2 against 1) and cells (3 against 1). They agree for different crops: wheat and barley only
+  ahead on properties (2 against 1) and cells (3 against 1). On properties, maize agrees for both but is uninformative
+  (chance 62 %), so the informative difference is barley alone (chance 50 %). They agree for different crops: wheat and barley only
   for the U-Net, grassland and vegetables only for TESSERA.
 - **The U-Net follows the map more strongly.** Pooled over the same fields, its ranking follows Portugal's AUC map more
   strongly at every level, and only its property ranking carries a species-specific signal. Estonia showed the same:
@@ -252,8 +266,8 @@ typical 0.75), above a typical window for 84 % of the fields.
   fields they get right, and for several species (oats F1 0.21, dry pulses 0.17, soy 0.27) those are a selected few.
 - **Each AUC map is the species against the rest of its own country.** Portugal's rest is olive, vineyards and
   orchards; Estonia's is cereals and grassland. A difference between the two maps is part season, part competitors.
-- **The centre-month test was added after the first zone test**, because that test reacted to competitor-driven
-  dips. It was not fixed in advance; read it as exploratory.
+- **The centre-month test and its NDVI reference were added after the first zone test**, because that test reacted to
+  competitor-driven dips. They were not fixed in advance; read them as exploratory.
 - **Estonia's fields were drawn by the two-head model's stored predictions**, Portugal's by its own crop-only model's.
   Estonia's verdicts use the crop-only model's explained score; the zone tests also require its stored predictions.
   Estonia's fields remain conditioned on the two-head model being right too.

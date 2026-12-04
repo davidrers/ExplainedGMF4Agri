@@ -40,12 +40,13 @@ the same fields).
 
 **Outcome (4 December 2026, [REPORT.md](REPORT.md)).**
 
-- **Timing agrees for about a third of the crops.** Portugal's TESSERA agrees with Portugal's AUC map on windows for
+- **Timing agrees for a quarter to a third of the crops.** Portugal's TESSERA agrees with Portugal's AUC map on windows for
   3 of 12 species: grassland, oats and vineyards. Estonia's crop-only arm agrees for 4 of 11.
 - **Properties carry no species-specific signal in Portugal** (pooled own minus other −0.05).
-- **Only wheat clearly moves its evidence with the season.** It moves 1.0 to 1.4 months earlier in Portugal, against
-  1.5 months for its AUC. Maize stays put, as its AUC does; oats barely moves; for barley, grassland and dry pulses
-  the methods disagree.
+- **The evidence mostly does not move with the season.** The crops' NDVI peaks come 3 to 4 months earlier in Portugal
+  (maize: same month). Only wheat's evidence moves the right way under every method, 1.0 to 1.4 months. Maize stays,
+  as its season does. Oats, barley, grassland and dry pulses barely move. This test was added after the first
+  one (exploratory).
 - **Portugal's U-Net follows the map more closely.** On the same 233 fields it beats TESSERA at every level (windows
   +0.45 against +0.33, properties +0.11 against −0.05). The two models share a field's windows (Spearman 0.71
   against 0.41 for other fields of the species).

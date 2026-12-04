@@ -18,8 +18,13 @@ countries and 10 such fields or more in a country.
 **Second test, the season's shift (added after the first, which reacts to competitor-driven dips in a map as much as
 to the season).** Per field, the centre month of its positive evidence: the windows' centre months weighted by the
 evidence clipped at 0 (occlusion, SHAP and drop apart; the consensus is a rank and has no magnitude). Per species, the
-shift of the mean centre from Estonia to Portugal with a 95 % bootstrap interval, against the shift of the centre of
-the main AUC windows (within 0.02 of the best). The model moves with the season when both shift the same way.
+shift of the mean centre from Estonia to Portugal with a 95 % bootstrap interval, against the shift of the map's centre
+by the same rule: the windows' centre months weighted by the AUC above the map's lowest window. A map whose range (best
+minus worst window) is under 0.10 has no clear seasonal peak, and its shift is not read. Because a species-against-
+the-rest map moves with the competitors as well, the crop's own season is also given: the month of its median NDVI
+peak in each country's training fields, from the monthly composites the model reads (the weighted NDVI centre is not
+used: gap-filled winter months and autumn regrowth pull it). The model moves with the season when its shift follows
+the green peak's.
 
 **Caveat.** Each map is the species against the rest of its own country: Portugal's rest is olive, vineyards and
 orchards, Estonia's cereals and grassland. A difference between the maps is part phenology, part competitors.
@@ -46,6 +51,7 @@ METHODS = ["Consensus", "Occlusion", "SHAP", "IG", "Drop"]
 COUNTRY = {"EE": "Estonia", "PT": "Portugal"}
 OTHER = {"EE": "PT", "PT": "EE"}
 TIE = 0.02
+MIN_RANGE = 0.10
 MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
@@ -54,6 +60,8 @@ def month_label(x: float) -> str:
     m, fr = int(np.floor(x)), x - np.floor(x)
     return MONTHS3[m] if fr < 0.25 else (f"{MONTHS3[m]}/{MONTHS3[m + 1]}" if fr < 0.75 else MONTHS3[m + 1])
 MIN_FIELDS = 10
+FIELDS = {"EE": REPO / "results/2026-11-26_xai_tessera_blocks/EE_2021_rev/auc_map/fields.parquet",
+          "PT": REPO / "results/2026-12-03_xai_tessera_pt/PT/auc_map/fields.parquet"}
 EE_CELL = REPO / "results/kshot/EE_2021_rev/tessera_v2_medium/P100_draw0_seed0"
 EE_CHIPS = REPO / "data/eurocrops_chips/EE_2021_rev/chips"
 
@@ -66,6 +74,17 @@ def window_maps(run: str) -> dict[str, np.ndarray]:
     for s, g in a.groupby("species"):
         cell = g.set_index(["period", "name"]).auc
         out[s] = np.array([[cell[(w, p)] for p in PROPS] for w in WN]).max(1)
+    return out
+
+
+def green_peak(run: str, species: list[str]) -> dict[str, int]:
+    """Per species, the month (0 = Jan) of the median NDVI peak over the country's training fields."""
+    t = pd.read_parquet(FIELDS[run], columns=["species"] + [f"{m}_{b}" for m in MONTHS3 for b in ("B04", "B08")])
+    out = {}
+    for s in species:
+        g = t[t.species == s]
+        nd = np.stack([(g[f"{m}_B08"] - g[f"{m}_B04"]) / (g[f"{m}_B08"] + g[f"{m}_B04"]) for m in MONTHS3], 1)
+        out[s] = int(np.nanargmax(np.nanmedian(nd, 0)))
     return out
 
 
@@ -228,13 +247,19 @@ def main() -> None:
     centre = np.arange(10) + 1.0                                   # window k covers months k..k+2 (0 = Jan)
     cen = lambda P: (np.clip(P, 0, None) * centre).sum(1) / np.maximum(np.clip(P, 0, None).sum(1), 1e-9)  # noqa: E731
     rng = np.random.default_rng(0)
+    peak = {r: green_peak(r, shared) for r in ("EE", "PT")}
     crow = []
     for s in shared:
         if min((D[r]["species"] == s).sum() for r in ("EE", "PT")) < MIN_FIELDS:
             continue
-        mc = {r: np.flatnonzero(maps[r][s] >= maps[r][s].max() - TIE).mean() + 1 for r in ("EE", "PT")}
-        row = {"species": s, "AUC shift": mc["PT"] - mc["EE"],
-               "main AUC windows, centre": f"EE {month_label(mc['EE'])}, PT {month_label(mc['PT'])}"}
+        wgt = {r: maps[r][s] - maps[r][s].min() for r in ("EE", "PT")}
+        mc = {r: float((wgt[r] * centre).sum() / wgt[r].sum()) for r in ("EE", "PT")}
+        rng_ = {r: float(np.ptp(maps[r][s])) for r in ("EE", "PT")}
+        clear = min(rng_.values()) >= MIN_RANGE
+        row = {"species": s, "AUC shift": mc["PT"] - mc["EE"], "clear": clear,
+               "green": peak["PT"][s] - peak["EE"][s], "green peak": f"EE {MONTHS3[peak['EE'][s]]}, PT {MONTHS3[peak['PT'][s]]}",
+               "AUC centre": f"EE {month_label(mc['EE'])}, PT {month_label(mc['PT'])}",
+               "AUC range": f"EE {rng_['EE']:.2f}, PT {rng_['PT']:.2f}"}
         for m in ("Occlusion", "SHAP", "Drop"):
             c = {r: cen(D[r][m][D[r]["species"] == s]) for r in ("EE", "PT")}
             b = [rng.choice(c["PT"], len(c["PT"])).mean() - rng.choice(c["EE"], len(c["EE"])).mean() for _ in range(2000)]
@@ -242,11 +267,14 @@ def main() -> None:
                       c["EE"].mean(), c["PT"].mean())
         crow.append(row)
 
-    fig, ax = plt.subplots(figsize=(8.5, 0.6 * len(crow) + 1.7))
+    fig, ax = plt.subplots(figsize=(11, 0.6 * len(crow) + 1.7))
     mcol = {"Occlusion": "#2a78d6", "SHAP": "#1baf7a", "Drop": "#eb6834"}
     for k, row in enumerate(crow):
-        ax.plot(row["AUC shift"], k, marker="D", color="#3a3a37", ms=7, ls="none", label="main AUC windows" if k == 0 else None,
-                zorder=3)
+        ax.plot(row["AUC shift"], k, marker="D", ms=7, ls="none", zorder=3, color="#3a3a37",
+                mfc="#3a3a37" if row["clear"] else "none",
+                label=("AUC map (hollow: a map with no clear peak, range < 0.10)" if k == 0 else None))
+        ax.plot(row["green"], k, marker="^", ms=9, ls="none", zorder=3, color="#5a9e3a",
+                label="the crop's NDVI peak" if k == 0 else None)
         for j, m in enumerate(("Occlusion", "SHAP", "Drop")):
             d, lo, hi = row[m][:3]
             y = k + (j - 1) * 0.22
@@ -256,13 +284,14 @@ def main() -> None:
     ax.set_yticks(range(len(crow)), [r["species"] for r in crow])
     ax.invert_yaxis()
     ax.set_xlabel("shift from Estonia to Portugal, in months (below 0 = earlier in Portugal)")
-    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     ax.set_title("Does the evidence move with the season? Centre month of the positive evidence (mean, 95 % interval)",
                  loc="left", fontsize=10)
     fig.savefig(FIG / "zones_shift.png")
     plt.close(fig)
-    CT = pd.DataFrame([{"species": r["species"], "main AUC windows, centre": r["main AUC windows, centre"],
-                        "AUC shift (months)": f"{r['AUC shift']:+.1f}",
+    CT = pd.DataFrame([{"species": r["species"], "NDVI peak": r["green peak"], "NDVI peak shift": f"{r['green']:+d}",
+                        "AUC range": r["AUC range"], "AUC centre": r["AUC centre"],
+                        "AUC shift (months)": f"{r['AUC shift']:+.1f}" if r["clear"] else f"({r['AUC shift']:+.1f}, no clear peak)",
                         **{f"{m}: EE → PT (shift)": f"{month_label(r[m][3])} → {month_label(r[m][4])} "
                            f"({r[m][0]:+.1f} [{r[m][1]:+.1f}, {r[m][2]:+.1f}])" for m in ("Occlusion", "SHAP", "Drop")}}
                        for r in crow])
