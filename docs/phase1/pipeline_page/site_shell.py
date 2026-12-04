@@ -46,7 +46,7 @@ PHASES = {
                            "for its delineation?"),
                  ("RQ2.3", "Do the explanations and confidence agree with agronomic knowledge, such as crop calendars, "
                            "and with the raw-imagery baseline?")],
-            now="Explainability set-up designed; uncertainty quantification not designed yet."),
+            now="Explainability set-up designed; uncertainty quantification outlined."),
     3: dict(name="LLM Report", topic="Evidence-grounded LLM reporting", so="SO3", status="planned",
             status_text="Not started", tone="slate",
             rqs=[("RQ3.1", "Given the field map, its explanations and its confidence as structured context, can a large "
@@ -649,8 +649,150 @@ XAI = dict(
                    "on the raw imagery. AlphaEarth is open: only its embedding is available, so these methods cannot "
                    "act on its inputs."),
     ],
-    uq="Empty for now.",
 )
+
+# Phase 2, uncertainty quantification: the approaches by what is available of a model (user, 4 December 2026).
+UQ = dict(
+    intro=("The experimental set-up for qualifying each field's crop type with a confidence and an uncertainty. What "
+           "can be done depends on what is available of a model: only its embedding, delivered as a product, or its "
+           "backbone. Outlined, not final."),
+    caption=("With the backbone available, the trained model is checked three ways: model calibration, predictive "
+             "uncertainty and robustness. For an embedding delivered as a product the approach is open."),
+)
+
+
+def uq_flow() -> str:
+    """The uncertainty tree: the root splits by what is available of a model; the embedding-as-a-product branch is
+    open, the backbone branch has model calibration, predictive uncertainty and robustness. Design pixels, 1000 wide."""
+    line, open_c = "#5a6270", "#9a978c"
+    amber, amber_bg = "#b9862a", "#fcf6ec"
+
+    def rect(cx, y, w, h, fill, stroke, dash=False):
+        d = ' stroke-dasharray="6 5"' if dash else ""
+        return (f'<rect x="{cx - w / 2:g}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{stroke}" '
+                f'stroke-width="2"{d}/>')
+
+    def text(x, y, s, size=15.0, weight=600, fill="#1f2430", anchor="middle"):
+        return (f'<text x="{x:g}" y="{y}" text-anchor="{anchor}" font-size="{size}" font-weight="{weight}" '
+                f'fill="{fill}">{E(s)}</text>')
+
+    def path(d, arrow=True):
+        end = ' marker-end="url(#uh)"' if arrow else ""
+        return f'<path d="{d}" fill="none" stroke="{line}" stroke-width="2"{end}/>'
+
+    def fork(cx, y0, centres, y1):
+        """A connector from (cx, y0) to the tops of boxes centred at ``centres``, at y1."""
+        if len(centres) == 1:
+            return [path(f"M{cx:g} {y0}V{y1}")]
+        mid = (y0 + y1) // 2
+        return ([path(f"M{cx:g} {y0}V{mid}", False), path(f"M{centres[0]:g} {mid}H{centres[-1]:g}", False)]
+                + [path(f"M{c:g} {mid}V{y1}") for c in centres])
+
+    emb, bb = 130, 656                                    # the two branches
+    aspects = [("Model calibration", 395, 180, [(325, ["Calibrated", "confidence"]), (465, ["Reliability", "diagrams"])]),
+               ("Predictive uncertainty", 691, 232, [(621, ["MC dropout"]), (761, ["Deep ensembles"])]),
+               ("Robustness", 917, 150, [(917, None)])]
+    root = (emb + bb) / 2
+    y1, y2, y3 = 136, 228, 316                            # tops of the three levels below the root
+    out = [
+        '<defs><marker id="uh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        f'<path d="M0 0L10 5L0 10z" fill="{line}"/></marker></defs>',
+        rect(root, 14, 330, 58, "#173f2c", "#173f2c"),
+        text(root, 39, "Uncertainty quantification", 17, 600, "#ffffff"),
+        text(root, 60, "per field, on the trained models", 13, 400, "#c3c9b5"),
+        *fork(root, 72, [emb, bb], y1 - 2),
+        text(root + 10, 92, "by what is available of the model", 13, 500, "#5b616b", "start"),
+        rect(emb, y1, 236, 58, "#e9f0fa", "#4a74b5"),
+        text(emb, y1 + 25, "Embedding as a product", 16),
+        text(emb, y1 + 46, "only the embedding, e.g. AlphaEarth", 12.5, 400, "#22324c"),
+        rect(bb, y1, 300, 58, "#e9f0fa", "#4a74b5"),
+        text(bb, y1 + 25, "Backbone available", 16),
+        text(bb, y1 + 46, "TESSERA, TerraMind, THOR, Prithvi, baseline", 12.5, 400, "#22324c"),
+        # the open branch
+        *fork(emb, y1 + 58, [emb], y2 - 2),
+        rect(emb, y2, 90, 48, "#ffffff", open_c, True),
+        text(emb, y2 + 33, "?", 26, 700, "#77746a"),
+        *fork(bb, y1 + 58, [c for _, c, _, _ in aspects], y2 - 2),
+    ]
+    for name, cx, w, leaves in aspects:
+        out += [rect(cx, y2, w, 48, amber_bg, amber), text(cx, y2 + 30, name, 16)]
+        out += fork(cx, y2 + 48, [x for x, _ in leaves], y3 - 2)
+        for x, lines in leaves:
+            if lines is None:
+                out += [rect(x, y3, 130, 60, "#ffffff", open_c, True),
+                        text(x, y3 + 35, "To be defined", 14.5, 500, "#77746a")]
+            elif len(lines) == 1:
+                out += [rect(x, y3, 130, 60, "#ffffff", amber), text(x, y3 + 35, lines[0], 14.5)]
+            else:
+                out += [rect(x, y3, 130, 60, "#ffffff", amber), text(x, y3 + 26, lines[0], 14.5),
+                        text(x, y3 + 45, lines[1], 14.5)]
+    label = ("Diagram. Uncertainty quantification splits by what is available of the model. Embedding as a product, "
+             "such as AlphaEarth: open, a question mark. Backbone available, for TESSERA, TerraMind, THOR, Prithvi and "
+             "the baseline: model calibration, with calibrated confidence and reliability diagrams; predictive "
+             "uncertainty, with MC dropout and deep ensembles; robustness, to be defined.")
+    return (f'<svg viewBox="0 0 1000 {y3 + 76}" role="img" aria-label="{E(label)}" xmlns="http://www.w3.org/2000/svg">'
+            f'{"".join(out)}</svg>')
+
+
+TABS_CSS = r"""
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:6px auto 28px}
+.tabs [role=tab]{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:320px;max-width:100%;
+  padding:12px 20px 13px;border:2px solid #2a2f38;border-radius:12px;background:#fff;color:#2a2f38;font:inherit;
+  text-align:left;cursor:pointer;transition:background .2s,color .2s}
+.tabs [role=tab]:hover{background:#f1f5fb}
+.tabs [role=tab][aria-selected=true]{background:#1f2430;color:#fff}
+.tabs .t{font-size:19px;font-weight:600}
+.tabs .d{font-size:14px;color:#5b616b}
+.tabs [aria-selected=true] .d{color:#c9ccd3}
+[role=tabpanel][hidden]{display:none}
+[role=tabpanel]:focus{outline:none}
+#setup,[role=tabpanel] [id]{scroll-margin-top:72px}
+.uqfig svg{min-width:780px}
+"""
+
+TABS_JS = r"""<script>
+(() => {
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function select(t, write) {
+    tabs.forEach(x => {
+      const on = x === t;
+      x.setAttribute('aria-selected', on);
+      x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (write) history.replaceState(null, '', '#' + t.getAttribute('aria-controls'));
+  }
+  tabs.forEach((t, k) => {
+    t.addEventListener('click', () => select(t, true));
+    t.addEventListener('keydown', e => {
+      const j = {ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: tabs.length - 1}[e.key];
+      if (j === undefined) return;
+      e.preventDefault();
+      const n = tabs[(j + tabs.length) % tabs.length];
+      n.focus();
+      select(n, true);
+    });
+  });
+  function open(id) {
+    const el = id && document.getElementById(id);
+    const panel = el && el.closest('[role=tabpanel]');
+    if (!panel) return false;
+    select(document.getElementById('tab-' + panel.id), false);
+    const to = el === panel ? document.getElementById('setup') : el;   // a whole panel: show its tabs too
+    requestAnimationFrame(() => to.scrollIntoView());
+    return true;
+  }
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    if (open(decodeURIComponent(a.getAttribute('href').slice(1)))) {
+      e.preventDefault();
+      history.replaceState(null, '', a.getAttribute('href'));
+    }
+  }));
+  addEventListener('hashchange', () => open(decodeURIComponent(location.hash.slice(1))));
+  if (location.hash.length > 1) open(decodeURIComponent(location.hash.slice(1)));
+})();
+</script>"""
+
 
 # Step colours: number disc, box fill, box border, hairlines inside the box, secondary text on that fill
 XAI_TONES = {
@@ -866,7 +1008,7 @@ def xai_page() -> str:
         _part(2, "truth", "The agronomic ground truth", step2),
         _part(3, "method", "The experimentation", step3)])
     rqs = "".join(f"<li><b>{r}</b><span>{E(q)}</span></li>" for r, q in p["rqs"])
-    nav = ('<a href="#explainability">1 · Explainability</a><a href="#uncertainty">2 · Uncertainty quantification</a>'
+    nav = ('<a href="#explainability">XAI · Explainability</a><a href="#uncertainty">UQ · Uncertainty quantification</a>'
            '<a href="#questions">Research questions</a>'
            + external(f"{REPO}/{XAI_DOC}", "explainability_setup.md")
            + external(f"{REPO}/docs/thesis_design.md", "thesis_design.md"))
@@ -874,14 +1016,22 @@ def xai_page() -> str:
 {sitebar(2)}
 {phasebar(2, nav)}
 <main>
-<section id="explainability" aria-labelledby="xai-h">
-<h2 class="sec" id="xai-h">1. Explainability</h2>
+<section id="setup" aria-labelledby="setup-h">
+<h2 class="sec" id="setup-h">Experimental set-up</h2>
+<div class="tabs" role="tablist" aria-label="Experimental set-ups of Phase 2">
+<button type="button" role="tab" id="tab-explainability" aria-controls="explainability" aria-selected="true" tabindex="0">
+<span class="t">XAI · Explainability</span><span class="d">Why each field was mapped as its crop</span></button>
+<button type="button" role="tab" id="tab-uncertainty" aria-controls="uncertainty" aria-selected="false" tabindex="-1">
+<span class="t">UQ · Uncertainty quantification</span><span class="d">How far each field's crop can be trusted</span></button>
+</div>
+<div role="tabpanel" id="explainability" aria-labelledby="tab-explainability" tabindex="0">
 <p class="note">{E(x["intro"])}</p>
 <ol class="flow">{flow}</ol>
-</section>
-<section id="uncertainty" aria-labelledby="uq-h">
-<h2 class="sec" id="uq-h">2. Uncertainty quantification</h2>
-<p class="empty">{E(x["uq"])}</p>
+</div>
+<div role="tabpanel" id="uncertainty" aria-labelledby="tab-uncertainty" tabindex="0" hidden>
+<p class="note">{E(UQ["intro"])}</p>
+<figure class="flowfig uqfig"><div class="sc">{uq_flow()}</div><figcaption>{E(UQ["caption"])}</figcaption></figure>
+</div>
 </section>
 <section id="questions" aria-labelledby="q-h">
 <h2 class="sec" id="q-h">Research questions</h2>
@@ -890,11 +1040,12 @@ def xai_page() -> str:
 </section>
 </main>
 {footer(2)}
+{TABS_JS}
 </body>
 </html>
 """
     return head(f"Phase 2 · {p['name']} · ExplainedGFM4Agri", f"Phase 2 of the thesis: {p['topic']}.",
-                PHASE_CSS + XAI_CSS) + body
+                PHASE_CSS + XAI_CSS + TABS_CSS) + body
 
 
 SO_TEXT = {
