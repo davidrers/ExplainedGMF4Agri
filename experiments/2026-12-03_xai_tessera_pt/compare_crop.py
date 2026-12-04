@@ -143,7 +143,17 @@ def load():
                      "ig_comp": float(np.median(np.abs(ig.sum((1, 2)) - span) / np.maximum(np.abs(span), 1e-6)))})
     df = pd.DataFrame(rows)
     X = {lv: {m: np.concatenate(v, 0) for m, v in ms.items()} for lv, ms in X.items()}
-    return df, X, np.concatenate(total), pd.DataFrame(secs)
+    return dedup(df, X, np.concatenate(total), pd.DataFrame(secs))
+
+
+def dedup(df, X, total, secs):
+    """One copy per parcel: a parcel crossing a chip edge can be sampled in both chips (18 in Portugal's sample, 12 in
+    Estonia's); the copy with more interior pixels is kept (ties: the first chip), so every field counts once."""
+    order = df.sort_values(["n_interior", "chip"], ascending=[False, True], kind="stable")
+    sel = np.sort(order.drop_duplicates("field").index.to_numpy())
+    take = lambda v: v[sel] if isinstance(v, np.ndarray) and len(v) == len(df) else (  # noqa: E731
+        {k: take(w) for k, w in v.items()} if isinstance(v, dict) else v)
+    return df.loc[sel].reset_index(drop=True), take(X), total[sel], secs
 
 
 def auc_maps() -> dict:
@@ -194,6 +204,10 @@ def main() -> None:
     sp_list = [s for s in df.species.value_counts().index if s in maps and (keep & (df.species == s).to_numpy()).sum() >= 5]
     for lv in METHODS:
         X[lv]["Consensus"] = consensus(X, lv)
+    FIG.mkdir(parents=True, exist_ok=True)
+    np.savez(FIG / "window_values.npz", chip=df.chip.to_numpy().astype(str), field=df.field.to_numpy(),
+             species=df.species.to_numpy().astype(str), explained_right=df.explained_right.to_numpy(),
+             **{m: X["window"][m] for m in ["Consensus"] + METHODS["window"]})      # for zones.py
     T = []
     T.append(("Fields", f"{len(df)} explained, {int(df.explained_right.sum())} also right by the explained score; "
                         f"{int(keep.sum())} compared, in {len(sp_list)} species"))
@@ -212,7 +226,8 @@ def main() -> None:
                 h, rho, gap = agree(x, maps[s][lv])
                 oth = np.array([agree(x, maps[t][lv]) for t in sp_list if t != s])
                 top = np.nanmax(x) if np.isfinite(x).any() else np.nan
-                rows.append({"field": i, "species": s, "p": df.p.iat[i], "level": lv, "method": m, "hit": h, "rho": rho,
+                rows.append({"field": i, "chip": df.chip.iat[i], "parcel": int(df.field.iat[i]), "species": s,
+                             "p": df.p.iat[i], "level": lv, "method": m, "hit": h, "rho": rho,
                              "gap": gap, "hit_other": np.nanmean(oth[:, 0]), "rho_other": np.nanmean(oth[:, 1]),
                              "top": LEVEL_UNITS[lv][int(np.nanargmax(np.where(np.isfinite(x), x, -np.inf)))],
                              "diffuse": bool(m not in ("Consensus",) and top < DIFFUSE * total[i])})

@@ -43,15 +43,18 @@ MONTH_DOY = np.array([15, 45, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349])
 
 def month_values(df: pd.DataFrame) -> dict[str, np.ndarray]:
     """``(n, 12)`` SHAP and IG per month for every field of ``compare.load``, in its order."""
-    out = {"SHAP": [], "IG": []}
+    out, keys = {"SHAP": [], "IG": []}, []
     for f in sorted((chain.results_dir() / "explain").glob("*.npz")):
         if f.name.endswith(".part.npz"):
             continue
         d = np.load(f)
         r = np.arange(len(d["field"]))
+        keys += [(f.stem, int(x)) for x in d["field"]]
         out["SHAP"].append(d["shap_months"][r, :, d["a_idx"]])
         out["IG"].append(d["ig"][:, 0].sum(-1))
-    return {k: np.concatenate(v, 0) for k, v in out.items()}
+    pos = {k: i for i, k in enumerate(keys)}
+    idx = np.array([pos[(c, int(x))] for c, x in zip(df.chip, df.field)])          # compare.load's fields, deduplicated
+    return {k: np.concatenate(v, 0)[idx] for k, v in out.items()}
 
 
 SHORT = {"Visible": "Vis", "Red-edge": "RE", "NIR": "NIR", "SWIR": "SWIR", "VV": "VV", "VH": "VH", "NDVI": "NDVI",
