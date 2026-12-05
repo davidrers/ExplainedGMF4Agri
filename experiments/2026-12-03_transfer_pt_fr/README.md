@@ -44,12 +44,14 @@ and the same for FR.
 
 **Report.** `report.py`, `supported.py` (the plan's supported species), `parcel_size.py` (scores by parcel size,
 and on the species shared with other countries) and `confusions.py`, each with `--chips <set> --out
-figures/<CC>`, then `REPORT.md`; its Reproduce section has the full commands.
+experiments/2026-12-03_transfer_pt_fr/figures/<CC>` (absolute), then `REPORT.md`; its Reproduce section has the full
+commands.
 
 **Outcome** ([REPORT.md](REPORT.md), 5 December 2026). Frozen TESSERA v2 maps both countries best at every budget.
 France on all 21 species: pixel 0.672, 0.635, 0.569 at K = 100, 20, 5 %, parcel 0.645, 0.616, 0.541. Behind it,
-France repeats Germany's order: TerraMind second per pixel at 100 and 20 %, the U-Net second at 5 %, and the
-token-grid models 0.08 to 0.16 below the U-Net there, even at their best validation epoch. Portugal on its 15
+TerraMind is second per pixel at 100 and 20 %. At 5 % the U-Net is second, as in Germany, and the token-grid models
+are 0.08 to 0.16 below it on test; their best validation epochs are still 0.06 to 0.08 below the U-Net's
+checkpoint. Portugal on its 15
 supported species: TESSERA 0.464, 0.389, 0.379 per pixel and 0.342, 0.303, 0.287 per parcel, 0.07 to 0.12 per pixel
 above the rest, which are bunched within 0.05. Portugal is hard for every model. Half its test parcels are under
 0.2 ha, which pulls its parcel scores 0.07 to 0.12 below its pixel scores. But on the 12 species shared with Germany

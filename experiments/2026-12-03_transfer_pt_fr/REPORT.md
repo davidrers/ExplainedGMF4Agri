@@ -4,9 +4,10 @@
 Germany.
 
 - **France.** On all 21 species, Macro-F1 per pixel is 0.672, 0.635 and 0.569 at K = 100, 20 and 5 %, and per
-  parcel 0.645, 0.616 and 0.541. That is 0.04 to 0.11 per pixel above the next model at each budget. The other
-  four models follow Germany's pattern: TerraMind second per pixel at K = 100 % and 20 %, and at 5 % the U-Net from
-  scratch second, with the three token-grid models 0.08 to 0.16 below it.
+  parcel 0.645, 0.616 and 0.541. That is 0.04 to 0.11 per pixel above the next model at each budget. Behind it,
+  TerraMind is second per pixel at K = 100 % and 20 %. At 5 % the U-Net from scratch is second, with the three
+  token-grid models 0.08 to 0.16 below it, as in Germany. At 20 % the order differs from Germany's, where the U-Net
+  was 0.008 ahead of TerraMind, within one-seed noise.
 - **Portugal.** On its 15 supported species, TESSERA scores 0.464, 0.389 and 0.379 per pixel and 0.342, 0.303 and
   0.287 per parcel. That is 0.07 to 0.12 per pixel and 0.07 to 0.10 per parcel above the next model. The other
   four models are bunched within 0.05 of each other at every budget.
@@ -279,21 +280,25 @@ So even large Portuguese fields of the same species are read far worse. Plausibl
 
 ## Analysis
 
-**TESSERA's lead holds in four countries.**
+**TESSERA's lead holds at K ≤ 20 % in all four countries, and at every K in the three new ones.**
 - Frozen TESSERA v2 leads at every budget in Portugal and France, as in Germany. In all of Estonia at 45 epochs it
-  led at K = 20 % and 5 %.
+  led at K = 20 % and 5 %, and TerraMind led at 100 % (0.661 against 0.618, on the runner's metric).
 - Its margin over the U-Net is 0.07 to 0.13 per pixel in France and 0.09 to 0.13 in Portugal. That is the
   difference least likely to be seed noise, though no spread has been measured.
 - It also loses the least from K = 100 to 5 % in France (0.10 per pixel).
 
-**France repeats Germany's order among the other four.**
-- TerraMind is second per pixel at K = 100 % and 20 %; per parcel at K = 100 % it ties Prithvi and the U-Net (0.534 to 0.537).
-- At K = 5 % the U-Net from scratch is second and the three token-grid models last.
+**Among the other four, France matches Germany at K = 100 % and 5 %.**
+- TerraMind is second per pixel at K = 100 %, as in Germany; per parcel it ties Prithvi and the U-Net (0.534 to
+  0.537).
+- At K = 5 % the U-Net from scratch is second and the three token-grid models last, as in Germany.
+- At K = 20 % TerraMind is second, 0.031 above the U-Net per pixel; in Germany the U-Net was 0.008 ahead of it.
+  Both gaps are single fits.
 - In France the collapse is steeper than in Germany: TerraMind and THOR lose 0.30 per pixel from K = 100 to 5 %.
 - It is not the checkpoint alone: their best validation epochs at K = 5 % are still 0.06 to 0.08 below the U-Net's
   checkpoint.
-- Their decoders, 53 M trainable parameters on 4,231 training parcels, lose the minor species entirely. The U-Net
-  and TESSERA's 0.2 M MLP keep some of each.
+- TerraMind and THOR lose the minor species entirely; Prithvi keeps a little of some (soy 0.29, durum wheat
+  0.30, triticale 0.27 per parcel). The U-Net and TESSERA keep more of each. A plausible cause, not tested here:
+  the token-grid decoders train 53 M parameters on 4,231 parcels, TESSERA's MLP 0.2 M.
 
 **Portugal compresses everything but TESSERA.**
 - At K = 5 % the token-grid models and the U-Net lie within 0.006 of each other per pixel; at 100 % within 0.05.
@@ -308,9 +313,10 @@ So even large Portuguese fields of the same species are read far worse. Plausibl
 **For the transfer plan,** these are the home scores of two more country models, one in the Mediterranean zone:
 - **The species sets are the plan's own** (15 and 21), so the in-country cells of the country matrix are scored on
   them.
-- **Portugal's low home score matters for the transfer loss.** The plan's loss is the drop from the home score, and
-  a low home score leaves less room to drop. Transfer into Portugal from France or Germany will need reading
-  against Portugal's own ceiling, not against the other countries'.
+- **Portugal's low home score is the denominator of every loss into Portugal.** The plan's loss is 1 − score /
+  home score of the test set's own model, with the absolute drop beside it (decision 15). With Portugal's home
+  score at 0.46 or below per pixel, the same absolute drop gives a larger loss into Portugal than into France or
+  Germany, so the absolute drop matters most there.
 
 ## Caveats
 
