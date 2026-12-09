@@ -1,0 +1,9 @@
+# Frozen AgriFM on the twelve monthly Sentinel-2 composites, the token-grid decoder of the main workflow, crop map
+# only. A method check (K = 100 %, one draw, one seed); its reference is the main workflow's grid at 45 epochs in
+# results/kshot/EE_2021_rev/, which is not refitted here.
+arms: [agrifm_s2]
+budgets_pct: [100]
+draws: [0]
+seeds: [0]
+epochs: 45
+checkpoint: val_loss

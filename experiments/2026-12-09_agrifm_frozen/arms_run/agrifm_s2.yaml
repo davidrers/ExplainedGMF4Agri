@@ -1,0 +1,18 @@
+# AgriFM (Li et al. 2025), frozen, on the twelve monthly Sentinel-2 composites (its ten bands, in its order), with
+# a 1 x 1 projection per stage and the token-grid arms' UNet decoder. The training settings are the token-grid arms'
+# (configs/arms/prithvi_eo_v2_600_tl.yaml), not AgriFM's own fine-tuning recipe. Fitted end to end, the encoder
+# frozen, with the effective batch of 4 in one step, as the cached fit of the other token-grid arms takes it.
+route: end_to_end              # the encoder runs in every step; nothing is cached
+data:
+  normalisation: backbone      # AgriFM's pretraining statistics (configs/cropland_mapping.py upstream)
+  batch_size: 4                # the effective batch of every arm, without accumulation
+  augment: true                # D4, drawn per sample
+model:
+  backbone: agrifm_s2
+  lr: 1.0e-4
+  weight_decay: 0.05
+  head_dropout: 0.1
+  loss: ce
+trainer:
+  precision: 16-mixed
+  log_every_n_steps: 10
