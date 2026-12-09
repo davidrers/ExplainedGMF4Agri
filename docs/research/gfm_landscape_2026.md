@@ -56,7 +56,7 @@ This set has four models with downloadable weights (TESSERA, Galileo, Presto, Te
 | CROMA | Fuller, Millard, Green | 2023 | NeurIPS 2023 | MIT | base and large |
 | AnySat | Astruc, Gonthier, Mallet, Landrieu | Dec 2024 | [arXiv:2412.14123](https://arxiv.org/abs/2412.14123) | see repo | ViT-B class |
 | TerraFM | MBZUAI Oryx | Jun 2025 | [arXiv:2506.06281](https://arxiv.org/abs/2506.06281) | see repo | ViT-B / L |
-| AgriFM | Wang et al. | May 2025; RSE 2026 | [arXiv:2505.21357](https://arxiv.org/abs/2505.21357) | Apache-2.0 | Video Swin |
+| AgriFM | Li et al. | May 2025; RSE 2026 | [arXiv:2505.21357](https://arxiv.org/abs/2505.21357) | Apache-2.0 | Video Swin |
 | SkySense V2 | Zhang et al., Ant Group and collaborators | Jul 2025 | ICCV 2025; [arXiv:2507.13812](https://arxiv.org/abs/2507.13812) | not confirmed | large |
 | SpectralGPT | Hong et al. | 2023 | TPAMI | open | ViT |
 | CropFM | Nedungadi, Xiong, Rußwurm, Athanasiadis; WUR, Bonn | Aug 2026 | [arXiv:2608.30392](https://arxiv.org/abs/2608.30392) | not released as a standalone model | Presto-class |
@@ -162,7 +162,7 @@ Prithvi-EO-2.0 (100M, 300M, 600M, plus temporal-location variants) is Apache-2.0
 
 **AnySat** (Astruc et al., [arXiv:2412.14123](https://arxiv.org/abs/2412.14123)) uses 1 x 1 pixel sub-patches for time series and 10 x 10 for very-high-resolution imagery, and covers 0.2 m to 500 m. It is the closest patch-free alternative to Galileo, and Galileo's own table shows it is weaker on CropHarvest (73.4 / 76.7 / 75.5 against Galileo-Base's 74.8 / 99.3 / 84.2). It is a reasonable substitute if Galileo integration proves difficult, not a reason to add a sixth model.
 
-**AgriFM** (Wang et al., [arXiv:2505.21357](https://arxiv.org/abs/2505.21357), Apache-2.0, *Remote Sensing of Environment* 2026) is genuinely agriculture-specific and genuinely temporal, trained on 25M samples from MODIS, Landsat-8/9 and Sentinel-2 with a modified Video Swin that synchronises temporal and spatial downsampling. It is excluded because Video Swin is irreducibly spatial: it cannot accept a 1 x 1 spatial extent. It would be an excellent choice if the thesis ever builds the patch dataset.
+**AgriFM** (Li et al., [arXiv:2505.21357](https://arxiv.org/abs/2505.21357), Apache-2.0, *Remote Sensing of Environment* 2026) is genuinely agriculture-specific and genuinely temporal, trained on 25M samples from MODIS, Landsat-8/9 and Sentinel-2 with a modified Video Swin that synchronises temporal and spatial downsampling. It is excluded because Video Swin is irreducibly spatial: it cannot accept a 1 x 1 spatial extent. It would be an excellent choice if the thesis ever builds the patch dataset. *Update, 9 December 2026:* the pipeline has used 224 x 224 chips since October 2026, so this reason no longer holds; the desk study `docs/research/2026-12-09_agrifm_feasibility/REPORT.md` finds AgriFM feasible as a frozen token-grid arm, and `experiments/2026-12-09_agrifm_frozen/` tests it.
 
 **CropFM** (Nedungadi et al., 2026, [arXiv:2608.30392](https://arxiv.org/abs/2608.30392)) is a purpose-built Presto extension with nine modalities and weekly timesteps, created as a research instrument inside the paper rather than released as a downloadable model. It is not a usable candidate but the paper it comes from is essential reading for the thesis discussion, since it reports that on BreizhCrops a plain supervised Transformer reaches 0.60 F1 against frozen CropFM's 0.38, and on CropHarvest Kenya 0.89 against frozen Galileo's 0.70.
 
