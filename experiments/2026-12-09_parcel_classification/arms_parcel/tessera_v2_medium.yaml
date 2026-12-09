@@ -1,0 +1,3 @@
+# TESSERA v2 Medium, frozen, S2 + S1, from the core's raster cache: the 128-d embedding averaged over the parcel.
+kshot_arm: tessera_v2_medium
+input: raster

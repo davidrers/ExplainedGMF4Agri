@@ -1,0 +1,5 @@
+# THOR v1 large, frozen, S2 + S1, its three band groups averaged (the crop-only arm): four cached layers of
+# 12 months x 1,024, tokens of 160 m stretched to 10 m and averaged over the parcel.
+kshot_arm: thor_v1_large_s2s1
+input: token
+cache_gb: 150

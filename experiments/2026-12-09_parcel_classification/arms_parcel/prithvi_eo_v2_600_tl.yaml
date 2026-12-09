@@ -1,0 +1,5 @@
+# Prithvi-EO-2.0 600M TL, frozen, S2 only (the crop-only arm): four cached layers of 12 months x 1,280, tokens of
+# 140 m stretched to 10 m and averaged over the parcel.
+kshot_arm: prithvi_eo_v2_600_tl
+input: token
+cache_gb: 240                  # identity variant of 7,142 chips, about 31 MB each

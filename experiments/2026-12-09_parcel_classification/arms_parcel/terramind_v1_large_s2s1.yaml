@@ -1,0 +1,5 @@
+# TerraMind v1 large, frozen, S2 + S1 (the crop-only arm's encoder and normalisation): the four cached layers
+# (12 months x 1,024 each), tokens of 160 m stretched to 10 m and averaged over the parcel.
+kshot_arm: terramind_v1_large_s2s1
+input: token
+cache_gb: 150                  # identity variant of 7,142 chips, about 19 MB each

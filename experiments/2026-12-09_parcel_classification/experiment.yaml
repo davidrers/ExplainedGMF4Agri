@@ -1,0 +1,20 @@
+# Parcel classification on mean-pooled frozen features: every arm of the crop-only workflow with its segmentation
+# decoder replaced by one prediction per parcel (run.py). Arms in arms_parcel/, each naming the crop-only arm whose
+# encoder and inputs it reads. The draw, budgets, split and test parcels are the crop-only workflow's.
+name: 2026-12-09_parcel_classification
+workflow: parcel
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, tessera_v2_medium, alphaearth_v1,
+       mlp_raw_s2s1]
+budgets_pct: [100, 20, 5]      # per cent of the trainable parcels of each class, the crop-only draw
+draws: [0]
+seeds: [0, 1, 2]               # seed 0 is compared fit by fit with the crop-only grid; 1 and 2 show the spread
+epochs: 45                     # passes over the drawn parcels, as every crop-only arm (protocol D27)
+checkpoint: val_loss           # the state of lowest validation loss over all validation parcels
+head:                          # the crop-only workflow's per-pixel MLP, on a parcel's vector
+  hidden: [512, 256]
+  dropout: 0.2
+  bottleneck: 768              # token-grid arms only: each encoder layer squeezed to 768, as ChannelBottleneck
+  batch_size: 32               # parcels per step
+optim:                         # one setting for every arm: a head trained from scratch on fixed features
+  lr: 1.0e-3
+  weight_decay: 0.05

@@ -1,0 +1,3 @@
+# AlphaEarth v1, the precomputed 64-d embedding of the chip set, averaged over the parcel.
+kshot_arm: alphaearth_v1
+input: raster
