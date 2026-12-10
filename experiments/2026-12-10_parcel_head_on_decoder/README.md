@@ -60,4 +60,14 @@ pixels), the checkpoint and the logs; `summary.csv`.
 **Report.** `poetry run python experiments/2026-12-10_parcel_head_on_decoder/report.py --chips EE_2021_rev` writes
 `figures/`, and `REPORT.md` is written from them.
 
-**Outcome.** Pending.
+**Outcome** (10 December 2026, [REPORT.md](REPORT.md)).
+- **Keeping the decoder rescues the token-grid models** from the parcel head without a decoder: +0.03 to +0.08 at
+  K = 100 and 20 %.
+- **At K = 100 % it matches or beats the crop-only vote:** TerraMind 0.582 against 0.583, THOR 0.577 against 0.516,
+  Prithvi 0.566 against 0.535, U-Net 0.582 against 0.553.
+- **The gain fades with fewer labels:** mixed at 20 %, below the vote for all four at 5 % (−0.025 to −0.055).
+- **The low-K loss looks like training, not the head:** the token-grid fits are unfinished at epoch 45, and the
+  U-Net trained end to end trails the raw-band parcel MLP by 0.16 at 5 %.
+- **Nothing reaches** TESSERA's parcel head (0.651 / 0.629 / 0.582) or the raw-band parcel MLP.
+- **With the decoder, TerraMind matches TESSERA on parcels above 5 ha** (0.754 against 0.750) but stays about 0.2
+  below under 0.5 ha: the small-field gap is the 160 m tokens.

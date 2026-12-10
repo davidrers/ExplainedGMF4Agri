@@ -353,6 +353,8 @@ def main() -> None:
                          f"{r['macro_f1'] - r['crop_only']:+.3f} | {r['no_decoder_seed0']:.3f} "
                          f"({r['no_decoder_mean']:.3f}) | {r['macro_f1'] - r['no_decoder_seed0']:+.3f} | "
                          f"{r['two_head']:.3f} |")
+    lines += ["", "For the U-Net row the \"no decoder\" columns hold the earlier run's parcel MLP on raw S2 + S1 means "
+              "(the same bands, no network), not a U-Net without its decoder."]
     if not ten.empty:
         lines += ["", "The 10 m arms (earlier run, seed 0; their crop-only pipeline has no decoder): "
                   + "; ".join(f"{TEN_M[a][0].split(' (')[0]} K = {k} %: {r['macro_f1']:.3f} (vote {r['vote']:.3f})"
