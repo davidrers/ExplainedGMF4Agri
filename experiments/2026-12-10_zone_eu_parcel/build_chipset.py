@@ -11,6 +11,9 @@ of each country into `data/eurocrops_chips/<CC>_2021_transfer/`, with masks on t
   export's Sentinel-2 composite, Sentinel-1 composite and report, and two rasters of its own:
   * ``.mask.tif``: the 9 species of decision 10 as classes 0 to 8, every other code the ignore index;
   * ``.parcels.tif``: the export's parcel ids made unique across countries (country number x 10**7 + id).
+  Where overlapping polygons give one parcel piece pixels of two classes (5 parcels, 25 pixels, in Italy and
+  Lithuania), the piece keeps the class most of its pixels carry and its other pixels take the ignore index; on a tie
+  all of its pixels do. The networks require one class per parcel.
 * ``manifest.json``, ``s1_rtc.json``: the 9 classes, every chip with its bounds, split, zone and country, and per-band
   statistics of 200 training chips drawn over all countries (all months pooled).
 * ``chip_parcels.parquet``: ``(chip_id, parcel_id, class_index, pixels)`` over the labelled pixels of every chip.
@@ -23,6 +26,10 @@ of each country into `data/eurocrops_chips/<CC>_2021_transfer/`, with masks on t
   or validation block of any country.
 
     poetry run python experiments/2026-12-10_zone_eu_parcel/build_chipset.py [--workers 32] [--mini]
+
+``--repair`` processes again only the chips whose parcel pieces carry two classes in ``chip_parcels.parquet`` (after
+the rule above was added) and keeps every other chip's rows and records, then writes the tables, manifest and split
+as a full build would.
 
 ``--mini`` writes the pilot, `EU_2021_zones9_mini`: per zone two training blocks, one validation and one test block
 (zone 21's training blocks from Estonia and Latvia, whose exports link further into the main chip sets), with the
@@ -125,6 +132,30 @@ def held_out_blocks(cells: pd.DataFrame) -> np.ndarray:
     return np.column_stack([b[:, 0] * BLOCK, b[:, 1] * BLOCK, (b[:, 0] + 1) * BLOCK, (b[:, 1] + 1) * BLOCK])
 
 
+def resolve_mixed(mask: np.ndarray, parcels: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """One class per parcel piece: a piece whose pixels carry two or more classes keeps the class most of them carry,
+    its other pixels take the ignore index, and all of them on a tie. Returns the mask, the pieces and the pixels
+    changed."""
+    sel = (mask >= 0) & (parcels > 0)
+    if not sel.any():
+        return mask, 0, 0
+    pairs, counts = np.unique(np.stack([parcels[sel], mask[sel]]), axis=1, return_counts=True)
+    ids, n_cls = np.unique(pairs[0], return_counts=True)
+    mixed = ids[n_cls > 1]
+    if not len(mixed):
+        return mask, 0, 0
+    mask = mask.copy()
+    changed = 0
+    for pid in mixed:
+        cls, n = pairs[1][pairs[0] == pid], counts[pairs[0] == pid]
+        order = np.argsort(-n)
+        keep = cls[order[0]] if n[order[0]] > n[order[1]] else -1
+        hit = (parcels == pid) & (mask >= 0) & (mask != keep)
+        changed += int(hit.sum())
+        mask[hit] = IGNORE
+    return mask, int(len(mixed)), changed
+
+
 def process(task: tuple) -> dict:
     """Write one chip's mask, parcel raster and links; return its parcel rows, pixel counts and buffered parcels."""
     import rasterio
@@ -144,6 +175,7 @@ def process(task: tuple) -> dict:
     parcels = np.where(par0 > 0, par0 + country_offset(cc), 0)
     if parcels.max() >= 2 ** 31:
         raise ValueError(f"{cid}: parcel id beyond int32")
+    mask, mixed_pieces, mixed_pixels = resolve_mixed(mask, parcels)
     with rasterio.open(dst / f"{cid}.mask.tif", "w", **(mprof | {"dtype": "int16"})) as w:
         w.write(mask.astype(np.int16), 1)
     with rasterio.open(dst / f"{cid}.parcels.tif", "w", **(pprof | {"dtype": "int32"})) as w:
@@ -170,7 +202,7 @@ def process(task: tuple) -> dict:
     ppc = np.bincount(mask[mask >= 0], minlength=len(SPECIES))
     return {"chip_id": cid, "rows": rows, "withheld": withheld,
             "labelled_share": round(float((mask >= 0).mean()), 4), "n_parcels": int(len(np.unique(pairs[0]))),
-            "pixels_per_class": ppc}
+            "pixels_per_class": ppc, "mixed": (mixed_pieces, mixed_pixels)}
 
 
 def stats(paths: list[Path], n_months: int, n_bands: int, nan_aware: bool) -> tuple[list, list]:
@@ -188,10 +220,35 @@ def stats(paths: list[Path], n_months: int, n_bands: int, nan_aware: bool) -> tu
     return mean.tolist(), np.sqrt(np.maximum(s2 / n - mean ** 2, 1e-12)).tolist()
 
 
+def kept_records(out: Path, cells: pd.DataFrame, names: list[str]) -> tuple[list[dict], set]:
+    """For ``--repair``: the chips to process again (those with a two-class parcel piece in the stored table) and the
+    stored records of every other chip, as ``process`` returns them (the stored buffer rides on the first)."""
+    old = pd.read_parquet(out / "chip_parcels.parquet")
+    g = old.groupby(["chip_id", "parcel_id"]).class_index.nunique()
+    redo = set(g[g > 1].index.get_level_values(0))
+    meta = {c["chip_id"]: c for c in json.loads((out / "manifest.json").read_text())["chips"]}
+    sdir = next((out / "splits").glob("zones9__*"))
+    buffer = np.load(sdir / "buffer_parcels.npy")
+    groups = dict(tuple(old[~old.chip_id.isin(redo)].groupby("chip_id")))
+    empty = old.iloc[:0]
+    kept = []
+    for cid in cells.chip_id:
+        if cid in redo:
+            continue
+        m = meta[cid]
+        kept.append({"chip_id": cid, "rows": groups.get(cid, empty), "withheld": np.zeros(0, np.int64),
+                     "labelled_share": m["labelled_share"], "n_parcels": m["n_parcels"],
+                     "pixels_per_class": np.array([m["pixels_per_class"].get(n, 0) for n in names], np.int64),
+                     "mixed": (0, 0)})
+    kept[0]["withheld"] = buffer.astype(np.int64)
+    return kept, redo
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=32)
     ap.add_argument("--mini", action="store_true")
+    ap.add_argument("--repair", action="store_true", help="process again only the chips with two-class pieces")
     args = ap.parse_args()
     t0 = time.time()
     name = NAME + ("_mini" if args.mini else "")
@@ -209,13 +266,23 @@ def main() -> None:
     print(f"{name}: {len(cells):,} chips ({', '.join(f'{k} {v:,}' for k, v in cells.split.value_counts().items())}) "
           f"in {cells.country.nunique()} countries; {len(blocks):,} held-out blocks")
 
-    tasks = [(r.chip_id, r.country, int(r.col), int(r.row), r.split, out, blocks, lut) for r in cells.itertuples()]
-    with ProcessPoolExecutor(args.workers) as ex:
-        res = list(ex.map(process, tasks, chunksize=32))
-    by_id = {r["chip_id"]: r for r in res}
     names = [s.replace(" ", "_") for s in SPECIES]
+    kept = []
+    redo = set(cells.chip_id)
+    if args.repair:
+        kept, redo = kept_records(out, cells, names)
+        print(f"repair: {len(redo)} chips processed again ({', '.join(sorted(redo))}), {len(kept):,} kept")
+    tasks = [(r.chip_id, r.country, int(r.col), int(r.row), r.split, out, blocks, lut) for r in cells.itertuples()
+             if r.chip_id in redo]
+    with ProcessPoolExecutor(args.workers) as ex:
+        res = kept + list(ex.map(process, tasks, chunksize=32))
+    by_id = {r["chip_id"]: r for r in res}
+    mixed = np.sum([r["mixed"] for r in res], axis=0)
+    print(f"two-class parcel pieces resolved: {int(mixed[0])}, {int(mixed[1])} pixels set to the ignore index")
 
     table = pd.concat([r["rows"] for r in res], ignore_index=True)
+    if table.groupby("parcel_id").class_index.nunique().max() > 1:
+        raise SystemExit("a parcel carries different classes in different chips")
     table.to_parquet(out / "chip_parcels.parquet", index=False)
     (out / "chip_parcels.parquet.sha256").write_text(
         hashlib.sha256((out / "chip_parcels.parquet").read_bytes()).hexdigest() + "\n")
@@ -264,6 +331,10 @@ def main() -> None:
         "zones": list(ZONES),
         "label_rule": "pixel centre inside a parcel whose crop maps to one of the 9 species; all other pixels "
                       "ignore_index; dense",
+        "mixed_parcels": {"rule": "a parcel piece whose pixels carry two or more classes (overlapping polygons) keeps "
+                                  "the class most of them carry; its other pixels, or all of them on a tie, take "
+                                  "ignore_index",
+                          "pieces": int(mixed[0]), "pixels": int(mixed[1])},
         "grid": ref["grid"],
         "imagery": {**ref["imagery"], "screening": screening},
         "chips": chips_meta,

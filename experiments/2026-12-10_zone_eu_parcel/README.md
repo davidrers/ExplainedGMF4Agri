@@ -71,7 +71,13 @@ zones in 19 countries.
 - **Roles:** a block's role is that of the draw. It is a test block where the export marks it as test, a training
   block where any sample drew it for training (313 blocks are validation blocks in one sample and training blocks in
   another; decision 6), and a validation block otherwise.
-- **Buffer:** 1,600 m around every test and validation block.
+- **Buffer:** 1,600 m around every test and validation block; it withholds 233,118 training parcels (9.5 %).
+- **One class per parcel piece:** overlapping polygons give 5 parcel pieces in Italy and Lithuania pixels of two
+  classes. The piece keeps its majority class and the other pixels are ignored, 8 pixels in all (on a tie, the whole
+  piece). The networks require one class per parcel. `--repair` applied the rule to the 5 chips after the first build.
+- **Draw:** 2,223,160 trainable parcels; `draws.parquet` sha256 `a3bc9cd71be1`. Pools match section 0 of the plan
+  within the buffer, and the cells short of 250 are the plan's: zone 11 rapeseed (102 parcels), zone 24 maize (213),
+  dry pulses (198) and forage legumes (164). Counts in `draw_counts.csv`, maps in `figures/draw_maps.png`.
 - **Pilot:** `EU_2021_zones9_mini`, two training blocks, one validation block and one test block per zone.
 
 **How to run.**
@@ -89,6 +95,10 @@ zones in 19 countries.
 - **Jobs:** a job is an arm and a list of pools (`<arm>@<pool>[+<pool>]`; `+`, since `sbatch --export` splits on commas). It encodes its own chips into the node's
   scratch: the training chips of its fits in eight variants, and the validation and test chips once. TESSERA runs as
   one job over all pools.
+- **The 21 jobs:** for each token-grid arm, five jobs: `EU`, `21`, `20+24`, `11+12+13` and `14+15+17`. Each is
+  about 6 to 8 GPU-hours on the cluster, with a node cache of at most 1.6 TB (Prithvi, EU) plus its copied chips.
+  The U-Net gets the same five; TESSERA gets one job, encoding 43,528 chips once (about 9 hours at 0.74 s per chip)
+  and fitting its 90 small heads.
 - **Draws on the cluster:** `draws.parquet` sits in the chip set's split folder, so the chip set is pushed to the
   cluster after `draw.py` has run.
 
