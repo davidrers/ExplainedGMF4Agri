@@ -112,9 +112,10 @@ for shared masks, and an AUROC for error detection of 0.71 against 0.81 to 0.83.
 ![Maps, PRUE](figures/09_maps_unet_b7_s2s1.png)
 
 Three test chips per model, each parcel one value: correct or not (by the MC mean), temperature-scaled
-confidence (dark: low) and the epistemic uncertainty of MC dropout (dark: high). Many misclassified parcels are
-dark in both, but some are pale: confidently wrong, as the per-class figure explains. The aleatoric part is not
-mapped: it is practically the total uncertainty, which the confidence already shows (see the analysis).
+confidence (dark: low), and the aleatoric and epistemic uncertainty of MC dropout (dark: high). Many
+misclassified parcels are dark in all three, but some are pale: confidently wrong, as the per-class figure
+explains. The two uncertainty maps look alike because in Estonia the aleatoric part is almost the whole
+uncertainty and the two rank the parcels alike; note the scales, about 0 to 2.3 nats for the aleatoric part against about 0.002 to 0.1 for the epistemic one.
 
 ## Tables
 
@@ -163,17 +164,17 @@ from the same country and year as the training parcels, where epistemic uncertai
 The decomposition is still valid and costs nothing beyond 30 passes of a small head, and its epistemic part is
 the quantity that should grow under transfer.
 
-**What each parcel reports.** Two values, not three. The epistemic part is a median 2.1 % of the total
-uncertainty for TESSERA and 2.2 % for PRUE (95th percentile 4.5 and 5.4 %), so aleatoric and total rank the
-parcels identically (Spearman 1.000), and the total is practically the entropy of one network without MC
-(Spearman 0.999 and 0.998), the same information as `1 - confidence`. The epistemic part is the only thing MC
-dropout adds, and it is not a substitute for the total: of two misclassified TESSERA parcels, a 6.7 ha one the
+**How the three uncertainties relate.** The total uncertainty is the aleatoric plus the epistemic part. The
+epistemic part is a median 2.1 % of the total for TESSERA and 2.2 % for PRUE (95th percentile 4.5 and 5.4 %), so
+aleatoric and total rank the parcels identically (Spearman 1.000), and the total is practically the entropy of
+one network without MC (Spearman 0.999 and 0.998), the same information as `1 - confidence`. The epistemic part
+is what MC dropout adds beyond one network, and it is not a substitute for the total: of two misclassified TESSERA parcels, a 6.7 ha one the
 model cannot read (every pass spread over many crops, top class about 0.15) has the highest total uncertainty
 of the test partition and an epistemic one at the 98th percentile, while a 4.9 ha one the passes mostly call
 green legumes, at a top probability swinging from 0.37 to 0.83, has the highest epistemic and a total at the
-93rd percentile. Each parcel therefore carries its **calibrated confidence** (how far to trust its crop) and its
-**epistemic uncertainty** (whether the model knows parcels like it); the full split stays in the per-parcel
-table.
+93rd percentile. The aleatoric part says how ambiguous the parcel's signal is to every sampled network (the
+first parcel), the epistemic part how much the sampled networks disagree (the second); each parcel carries its
+calibrated confidence and both parts.
 
 **The two mask variants.** Gal and Ghahramani's MC dropout samples one network per pass. Applied to a parcel,
 that network must score all its pixels; PyTorch's per-element masks instead give every pixel its own network,
@@ -208,5 +209,4 @@ of the masks across pixels differs, and with it the parcel-level quantity.
    it hold, and does the epistemic part now separate errors better than the softmax? Latvia still needs a block
    split, and S1 covers about 11,500 of its chips.
 3. **For Phase 3**: the per-parcel table (`test_parcel_table.csv`: class, calibrated confidence, second class,
-   aleatoric and epistemic uncertainty) is ready to feed the report's context document, with the calibrated
-   confidence and the epistemic uncertainty as each parcel's two values.
+   aleatoric and epistemic uncertainty) is ready to feed the report's context document.

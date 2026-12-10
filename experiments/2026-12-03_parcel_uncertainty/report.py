@@ -504,8 +504,7 @@ def fig_variants(R: dict) -> None:
 
 def fig_maps(R: dict, chips: str, arm: str, n_chips: int = 3) -> None:
     """Test chips with the most misclassified parcels among the 40 with the most parcels: correct or not,
-    temperature-scaled confidence and epistemic uncertainty, each parcel one value. Aleatoric is left out: it is
-    practically the total uncertainty here (Spearman 1.000), which the confidence already shows."""
+    temperature-scaled confidence, and MC dropout's aleatoric and epistemic uncertainty, each parcel one value."""
     from matplotlib.colors import ListedColormap, LogNorm
 
     from gfm4agri.benchmark.parcel_metrics import read_parcels
@@ -528,8 +527,9 @@ def fig_maps(R: dict, chips: str, arm: str, n_chips: int = 3) -> None:
     sel = cand[:n_chips]
     layers = [("correct (blue) or misclassified (orange)", None),
               ("confidence, temperature-scaled (dark: low)", d["probs"]["ts"].max(1)),
+              ("aleatoric, MC dropout (nats)", d["unc"]["aleatoric"]),
               ("epistemic, MC dropout (nats)", d["unc"]["epistemic"])]
-    fig, axes = plt.subplots(len(sel), len(layers), figsize=(10.8, 3.6 * len(sel)))
+    fig, axes = plt.subplots(len(sel), len(layers), figsize=(14, 3.6 * len(sel)))
     axes = np.atleast_2d(axes)
     epi = d["unc"]["epistemic"]
     epi_norm = LogNorm(vmin=max(np.percentile(epi[epi > 0], 2), 1e-6), vmax=np.percentile(epi, 99.5))
@@ -544,7 +544,8 @@ def fig_maps(R: dict, chips: str, arm: str, n_chips: int = 3) -> None:
                 ax.imshow(img, cmap=ListedColormap([CORRECT, WRONG]), vmin=0, vmax=1, interpolation="nearest")
             else:
                 img[valid] = v[idx[valid]]
-                kw = {"norm": epi_norm} if j == 2 else {"vmin": 0, "vmax": 1}
+                kw = ({"norm": epi_norm} if j == 3 else
+                      {"vmin": 0, "vmax": 1 if j == 1 else float(np.percentile(d["unc"]["aleatoric"], 99.5))})
                 im = ax.imshow(img, cmap="Blues" if j != 1 else "Blues_r", interpolation="nearest", **kw)
                 fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
             ax.set_xticks([])
