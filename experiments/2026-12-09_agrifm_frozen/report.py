@@ -8,7 +8,9 @@ from ``results/kshot/<chip set>/`` (read only; that folder's ``summary.csv`` is 
 * ``macro_f1.png``: test Macro-F1 per pixel and per parcel of every arm at K = 100 %;
 * ``validation_curves.png``: validation loss and Macro-F1 per epoch, per arm, with the epochs the checkpoint
   criterion kept;
-* ``per_class_f1.png``: per-class test F1 of AgriFM minus each of the token-grid arms and the baseline;
+* ``per_class_f1.png``: per-class test F1 per pixel of every arm, classes by training parcels;
+* ``per_class_diff.png``: per-class test F1 of AgriFM minus each of the token-grid arms and the baseline, on a
+  colour scale clipped at +-0.25 so that one large difference does not wash out the rest (values written in);
 * ``tables.md``: the tables of REPORT.md in Markdown, also printed.
 
     poetry run python experiments/2026-12-09_agrifm_frozen/report.py --chips EE_2021_rev
@@ -47,6 +49,8 @@ ARMS: dict[str, tuple[str, int]] = {
 #: The main workflow's results the experiment is read against, and the cell it shares with it.
 REFERENCE = "kshot"
 REFERENCE_CELL = "P100_draw0_seed0"
+#: The arms this experiment fits itself; every other arm is read from the reference.
+EXPERIMENT_ARMS = {"agrifm_s2"}
 #: Differences shown, as (label, arm a, arm b) for a minus b. The two arms must share draws and seeds.
 PAIRS: list[tuple[str, str, str]] = [
     ("AgriFM - TerraMind", "agrifm_s2", "terramind_v1_large_s2s1"),
@@ -255,11 +259,11 @@ def fig_validation(df: pd.DataFrame, curves: pd.DataFrame, styles: dict, path: P
             ax.set_title(f"{title}, K = {k:g} %")
     for ax in axes[-1]:
         ax.set_xlabel("Epoch")
-    fig.legend(*axes[0][0].get_legend_handles_labels(), loc="upper center", ncol=min(len(styles), 4),
-               bbox_to_anchor=(0.5, 1.0))
-    fig.text(0.01, -0.01, "Lines: mean over draws and seeds. Markers: the epoch of lowest validation loss of each "
+    fig.tight_layout(rect=(0, 0.16, 1, 1))
+    fig.legend(*axes[0][0].get_legend_handles_labels(), loc="lower center", ncol=min(len(styles), 4),
+               bbox_to_anchor=(0.5, 0.04))
+    fig.text(0.01, 0.0, "Lines: mean over draws and seeds. Markers: the epoch of lowest validation loss of each "
              "fit, the checkpoint tested.", color=MUTED, fontsize=8.5)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
@@ -315,6 +319,47 @@ def fig_per_class(classes: pd.DataFrame, styles: dict, support: dict, path: Path
     plt.close(fig)
 
 
+def fig_per_class_arms(classes: pd.DataFrame, styles: dict, support: dict, path: Path, k: float = 100) -> None:
+    """Per-class test F1 per pixel at budget ``k``, one column per arm."""
+    order = sorted(classes["cls"].unique(), key=lambda c: -support.get(c, 0))
+    mean = classes[classes["pct"] == k].groupby(["cls", "arm"])["f1"].mean().unstack("arm")
+    arms = [a for a in styles if a in mean.columns]
+    data = mean.reindex(index=order, columns=arms)
+    data.columns = [styles[a][0].replace(", ", ",\n").replace(" + ", "\n+ ") for a in arms]
+    fig, ax = plt.subplots(figsize=(1.15 * len(arms) + 4.2, 0.3 * len(order) + 1.9))
+    im = _heat(ax, data, SEQUENTIAL, 0.0, 1.0, ".2f")
+    ax.set_yticks(range(len(order)), [f"{pretty(c)} ({support[c]:,})" if c in support else pretty(c) for c in order])
+    ax.xaxis.tick_top()
+    ax.tick_params(axis="x", labelsize=8.5)
+    fig.colorbar(im, ax=ax, shrink=0.6, label="Test F1 per pixel")
+    fig.text(0.01, 0.0, f"K = {k:g} %, draw 0, seed 0. Classes by training parcels, in brackets.",
+             color=MUTED, fontsize=8.5)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_per_class_diff(classes: pd.DataFrame, support: dict, path: Path, k: float = 100, clip: float = 0.25) -> None:
+    """Per-class test F1 of the first arm of each pair minus the second at budget ``k``, one column per pair. The
+    colour saturates at +-``clip``; the value written in each cell is not clipped."""
+    order = sorted(classes["cls"].unique(), key=lambda c: -support.get(c, 0))
+    mean = classes[classes["pct"] == k].groupby(["cls", "arm"])["f1"].mean().unstack("arm")
+    cols = {}
+    for label, a, b in PAIRS:
+        both_zero = (mean[a] < 0.005) & (mean[b] < 0.005)
+        cols[label.replace(" - ", "\nminus ")] = (mean[a] - mean[b]).where(~both_zero)
+    data = pd.DataFrame(cols).reindex(order)
+    fig, ax = plt.subplots(figsize=(1.3 * len(cols) + 4.6, 0.3 * len(order) + 1.9))
+    im = _heat(ax, data, DIVERGING, -clip, clip, "+.2f")
+    ax.set_yticks(range(len(order)), [f"{pretty(c)} ({support[c]:,})" if c in support else pretty(c) for c in order])
+    ax.xaxis.tick_top()
+    ax.tick_params(axis="x", labelsize=8.5)
+    fig.colorbar(im, ax=ax, shrink=0.6, extend="both", label="Difference in test F1 per pixel")
+    fig.text(0.01, 0.0, f"K = {k:g} %, draw 0, seed 0. Colour clipped at +-{clip:g}; the values are not. "
+             "Dash: F1 zero in both arms.", color=MUTED, fontsize=8.5)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # -------------------------------------------------------------------------------------------------------- tables
 
 def checkpoint_gap(df: pd.DataFrame, curves: pd.DataFrame) -> pd.DataFrame:
@@ -342,7 +387,9 @@ def tables(df: pd.DataFrame, styles: dict, facts: dict, curves: pd.DataFrame | N
             rows.append(f"| {label} | " + " | ".join(
                 f"{m[k]:.3f} +- {s[k]:.3f} ({n[k]})" if n.get(k, 0) > 1 else
                 (f"{m[k]:.3f}" if k in m else "") for k in budgets) + " |")
-        out.append(f"**{title}**, mean +- standard deviation (fits)\n\n{head}" + "\n".join(rows))
+        one = df.groupby(["arm", "pct"])[metric].count().max() <= 1
+        out.append(f"**{title}**" + (", one fit per cell" if one else ", mean +- standard deviation (fits)")
+                   + f"\n\n{head}" + "\n".join(rows))
     if PAIRS:
         rows = []
         for label, a, b in PAIRS:
@@ -350,9 +397,10 @@ def tables(df: pd.DataFrame, styles: dict, facts: dict, curves: pd.DataFrame | N
             cells = []
             for k in budgets:
                 v = d.xs(k, level="pct") if k in d.index.get_level_values("pct") else pd.Series(dtype=float)
-                cells.append(f"{v.mean():+.3f} +- {v.std():.3f} ({(v > 0).sum()}/{len(v)})" if len(v) else "")
+                cells.append(f"{v.mean():+.3f} +- {v.std():.3f} ({(v > 0).sum()}/{len(v)})" if len(v) > 1 else
+                             (f"{v.iloc[0]:+.3f}" if len(v) else ""))
             rows.append(f"| {label} | " + " | ".join(cells) + " |")
-        out.append("**Paired difference in test Macro-F1**, mean +- standard deviation (fits won by the first)\n\n"
+        out.append("**Difference in test Macro-F1**, first arm minus second, same draw and seed\n\n"
                    + head.replace("| Arm |", "| Pair |") + "\n".join(rows))
     rows = []
     for arm, (label, _, _) in styles.items():
@@ -381,7 +429,12 @@ def tables(df: pd.DataFrame, styles: dict, facts: dict, curves: pd.DataFrame | N
                f"validation, {chips.get('test')} test chips.\n"
                + "".join(f"* K = {k:g} %: {int(r.train_chips)} training chips, {int(r.parcels):,} parcels "
                          "(draw 0).\n" for k, r in budget.iterrows())
-               + f"* {len(df)} fits, {df['fit_h'].sum():.1f} GPU hours of fitting; machines "
+               + "".join(f"* {label}: {len(g)} fit(s), {g['fit_h'].sum():.2f} GPU hours"
+                         f"; commit {', '.join(sorted(str(c)[:8] for c in g['git_commit'].dropna().unique()))}.\n"
+                         for label, g in (("This experiment", df[df["arm"].isin(EXPERIMENT_ARMS)]),
+                                          ("Reference cells (results/kshot)", df[~df["arm"].isin(EXPERIMENT_ARMS)]))
+                         if len(g))
+               + f"* In all {len(df)} fits, {df['fit_h'].sum():.1f} GPU hours of fitting; machines "
                f"{', '.join(sorted(m for m in facts['machines'] if m))}; commits "
                f"{', '.join(sorted(c for c in facts['commits'] if c))}.")
     return "\n\n".join(out) + "\n"
@@ -416,7 +469,9 @@ def main() -> None:
     present = set(classes["arm"]) if not classes.empty else set()
     PAIRS[:] = [p for p in PAIRS if p[1] in present and p[2] in present]
     if not classes.empty:
-        fig_per_class(classes, styles, facts["support"], args.out / "per_class_f1.png")
+        fig_per_class_arms(classes, styles, facts["support"], args.out / "per_class_f1.png")
+        if PAIRS:
+            fig_per_class_diff(classes, facts["support"], args.out / "per_class_diff.png")
     text = tables(df, styles, facts, curves)
     (args.out / "tables.md").write_text(text)
     print(text)

@@ -63,4 +63,12 @@ checks the SHA-256 at every load).
 **Report.** `poetry run python experiments/2026-12-09_agrifm_frozen/report.py --chips EE_2021_rev`, then
 `REPORT.md`.
 
-**Outcome.** Pending.
+**Outcome** (10 December 2026, [REPORT.md](REPORT.md)). Frozen AgriFM scores 0.581 test Macro-F1 per pixel and
+0.515 per parcel on all of Estonia at K = 100 % (one draw and seed). It ties Prithvi (0.580 / 0.535) and THOR
+(0.594 / 0.516) and falls 0.03 to 0.08 below TerraMind, TESSERA v2 and the U-Net baseline. The tie with Prithvi,
+the other arm on Sentinel-2 alone, comes from Prithvi's zero on potatoes. Without that class AgriFM trails it by
+0.035, and per parcel by 0.020 even with it. AgriFM ranks sixth or seventh of seven arms on 10 of the 18 learned
+classes. Its largest losses are on rye, oats, spring rapeseed, clover and the spring cereals: crops told apart
+by timing, where its stem keeps only three temporal tokens at 40 m and one at 160 m (a hypothesis, untested).
+Nothing here argues for adding it to the main workflow; fine-tuned AgriFM, the authors' own setting, is the open
+follow-up.
