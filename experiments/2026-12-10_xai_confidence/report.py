@@ -94,20 +94,39 @@ def load_from(M, root: Path | None):
 
 
 def rival_root(model: str) -> Path:
-    """The misclassified fields' npz with the rival (predicted) species as the target: a and b swapped, IG target 1."""
+    """The misclassified fields' npz with the rival (predicted) species as the target: a and b swapped.
+
+    TESSERA's IG holds both targets, so its target 1 becomes target 0. The baseline's IG function uses its first
+    target only (see ``ig_rival_unet.py``), so its target 1 repeats the true species: the baseline's rival IG is read
+    from ``unet/ig_rival/`` instead, and is NaN for a chip that file is missing for."""
     src, dst = OUT / SUB[model] / "explain", OUT / SUB[model] / "rival" / "explain"
     dst.mkdir(parents=True, exist_ok=True)
+    missing = 0
     for f in src.glob("*.npz"):
         if f.name.endswith(".part.npz"):
             continue
         g = dst / f.name
-        if g.exists() and g.stat().st_mtime >= f.stat().st_mtime:
+        h = OUT / SUB[model] / "ig_rival" / f.name
+        newest = max(f.stat().st_mtime, h.stat().st_mtime if h.exists() else 0, Path(__file__).stat().st_mtime)
+        if g.exists() and g.stat().st_mtime >= newest:
             continue
         d = dict(np.load(f))
         d["a_idx"], d["b_idx"] = d["b_idx"].copy(), d["a_idx"].copy()
-        for k in ("ig", "ig_index", "ig_f0", "ig_f1"):
-            d[k] = d[k][:, ::-1].copy()
+        if model == "T":
+            for k in ("ig", "ig_index", "ig_f0", "ig_f1"):
+                d[k] = d[k][:, ::-1].copy()
+        elif h.exists():
+            e = np.load(h)
+            assert np.array_equal(e["field"], d["field"]) and np.array_equal(e["b_idx"], d["a_idx"]), f.name
+            for k in ("ig", "ig_index", "ig_f0", "ig_f1"):
+                d[k] = e[k].copy()
+        else:
+            missing += 1
+            for k in ("ig", "ig_index", "ig_f0", "ig_f1"):
+                d[k] = np.full_like(d[k][:, :1], np.nan)
         np.savez(g, **d)
+    if missing:
+        print(f"{model}: rival IG missing for {missing} chips (run ig_rival_unet.py); IG left out of their rival rows")
     return dst.parent
 
 
@@ -124,6 +143,44 @@ def diff_boot(a, b, n: int = 2000, seed: int = 0):
     rng = np.random.default_rng(seed)
     d = a[rng.integers(0, len(a), (n, len(a)))].mean(1) - b[rng.integers(0, len(b), (n, len(b)))].mean(1)
     return float(a.mean() - b.mean()), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
+
+
+def evidence_strata(ra: pd.DataFrame, rb: pd.DataFrame, n_bins: int) -> tuple[np.ndarray, np.ndarray]:
+    """Stratum of each field: its species and the third (``n_bins``) of that species' total evidence, pooled over
+    both groups. The evidence for the true species is mostly a property of the species (median log p 0.7 for rye,
+    8 for potatoes on the baseline's correct fields), so bins pooled over species would compare species, not fields."""
+    sa, sb = np.full(len(ra), "", object), np.full(len(rb), "", object)
+    for sp in set(ra.species) | set(rb.species):
+        ia, ib = (ra.species == sp).to_numpy(), (rb.species == sp).to_numpy()
+        tot = np.concatenate([ra.total.to_numpy(float)[ia], rb.total.to_numpy(float)[ib]])
+        edges = np.nanquantile(tot, np.linspace(0, 1, n_bins + 1))[1:-1]
+        sa[ia] = [f"{sp}|{k}" for k in np.digitize(ra.total.to_numpy(float)[ia], edges)]
+        sb[ib] = [f"{sp}|{k}" for k in np.digitize(rb.total.to_numpy(float)[ib], edges)]
+    return sa, sb
+
+
+def matched(ra: pd.DataFrame, rb: pd.DataFrame, col: str, n_bins: int = 3, min_n: int = 3, n: int = 2000, seed: int = 0):
+    """``ra − rb`` in ``col`` at matched species and evidence: strata from ``evidence_strata``; in each stratum with at
+    least ``min_n`` fields of both, the difference of means, weighted by ``rb``'s fields in it; the interval resamples
+    within strata. Returns (difference, low, high, fields of a, fields of b, strata used)."""
+    sa, sb = evidence_strata(ra, rb, n_bins)
+    ya, yb = ra[col].to_numpy(float), rb[col].to_numpy(float)
+    parts = []
+    for k in sorted(set(sa) & set(sb)):
+        a_, b_ = ya[(sa == k) & np.isfinite(ya)], yb[(sb == k) & np.isfinite(yb)]
+        if len(a_) >= min_n and len(b_) >= min_n:
+            parts.append((a_, b_))
+    if not parts:
+        return np.nan, np.nan, np.nan, 0, 0, 0
+    w = np.array([len(b_) for _, b_ in parts], float)
+    w /= w.sum()
+    est = float(sum(wk * (a_.mean() - b_.mean()) for wk, (a_, b_) in zip(w, parts)))
+    rng = np.random.default_rng(seed)
+    bs = np.zeros(n)
+    for wk, (a_, b_) in zip(w, parts):
+        bs += wk * (a_[rng.integers(0, len(a_), (n, len(a_)))].mean(1) - b_[rng.integers(0, len(b_), (n, len(b_)))].mean(1))
+    return (est, float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5)),
+            int(sum(len(a_) for a_, _ in parts)), int(sum(len(b_) for _, b_ in parts)), len(parts))
 
 
 def ci(v) -> str:
@@ -151,11 +208,13 @@ def field_rows(Xd: dict, idx: np.ndarray, species: np.ndarray, pair: np.ndarray 
     df = pd.DataFrame(rows)
     key = species if pair is None else np.array([f"{a}|{b}" for a, b in zip(species, pair)])
     C = Xd["window"]["Consensus"][idx]
-    cons = []
+    cons, size = [], []
     for k in range(len(idx)):
         same = np.flatnonzero((key == key[k]) & (np.arange(len(idx)) != k))
         cons.append(np.nanmean([CT.spearman(C[k], C[j]) for j in same]) if len(same) else np.nan)
+        size.append(len(same) + 1)
     df["consistency"] = cons
+    df["group_size"] = size
     return df
 
 
@@ -321,8 +380,9 @@ def main() -> None:
                 ia = rows_of(m, "all", s)
                 for meth in meth_lv[lv][m]:
                     scale[(m, meth)] = np.nanmax(np.abs(np.nanmean(Xd[lv][meth][ia], 0))) or 1.0
-            axes, lo, hi = [], -0.3, 1.1
+            axes, lims = [], {0: [-0.3, 1.1], 2: [-0.3, 1.1]}
             for c_, sub in enumerate(COLS):
+                lk = 2 if sub == "wrong" else 0
                 ax = fig.add_subplot(gs[r_, c_])
                 ax2 = ax.twinx()
                 main = auc >= np.nanmax(auc) - UF.TIE
@@ -354,7 +414,7 @@ def main() -> None:
                             continue
                         ax.plot(range(len(units)), v, marker="o" if ls == "-" else "s", ms=3.2, lw=1.6 if ls == "-" else 1.4,
                                 ls=ls, color=CT.COLOR[meth], mfc=CT.COLOR[meth] if ls == "-" else "white")
-                        lo, hi = min(lo, float(np.nanmin(v)) - 0.08), max(hi, float(np.nanmax(v)) + 0.08)
+                        lims[lk] = [min(lims[lk][0], float(np.nanmin(v)) - 0.08), max(lims[lk][1], float(np.nanmax(v)) + 0.08)]
                 ax.axhline(0, color="#c3c2b7", lw=0.8)
                 ax.set_xticks(range(len(units)), labels, fontsize=7)
                 ax.tick_params(axis="y", labelsize=7)
@@ -362,13 +422,14 @@ def main() -> None:
                     ax.set_ylabel("evidence (scale: all correct)", fontsize=8)
                 tag = "abc"[c_] if lv == "window" else "def"[c_]
                 what = "windows" if lv == "window" else "properties"
-                ax.set_title(f"({tag}) {LABEL[sub]}, {what}  [n {ns['T']} / {ns['U']}]", loc="left", fontsize=9)
+                ax.set_title(f"({tag}) {LABEL[sub]}, {what}  [n {ns['T']} / {ns['U']}]" + ("  (own y range)" if lk == 2 else ""),
+                             loc="left", fontsize=9)
                 if sub == "wrong" and min(ns.values()) < MIN_N:
                     ax.text(0.5, 0.92, f"fewer than {MIN_N} fields: " + ", ".join(MLAB[m] for m in "TU" if ns[m] < MIN_N)
                             + " not drawn", transform=ax.transAxes, ha="center", fontsize=7, color="#a8322b")
                 axes.append(ax)
-            for ax in axes:
-                ax.set_ylim(lo, hi)
+            for c_, ax in enumerate(axes):
+                ax.set_ylim(*lims[2 if COLS[c_] == "wrong" else 0])
         # (g) NDVI with each model's main window on all correct and on the ideal fields
         ax = fig.add_subplot(gs[2, :2])
         WINDOWS_ = WINDOWS
@@ -485,6 +546,7 @@ def main() -> None:
                              "methods agree, windows (Spearman)": ci(r.meth_window),
                              "methods agree, band groups": ci(r.meth_property),
                              "fields agree, windows": ci(r.consistency),
+                             "fields per group (median)": f"{np.nanmedian(r.group_size):.0f}",
                              "total evidence (log p)": ci(r.total)})
         return pd.DataFrame(rows)
 
@@ -502,6 +564,24 @@ def main() -> None:
                 mm, lo, hi = diff_boot(ra[c], rb[c])
                 row[lab] = "" if not np.isfinite(mm) else f"{mm:+.3f} [{lo:+.3f}, {hi:+.3f}]"
             rows.append(row)
+        return pd.DataFrame(rows)
+
+    def matched_table(pairs):
+        rows = []
+        for a, b in pairs:
+            for m in "TU":
+                ra, rb = R[(m, a)], R[(m, b)]
+                if not len(ra) or not len(rb):
+                    continue
+                row = {"model": MLAB[m], "contrast at matched species and evidence": f"{LABEL[a]} − {LABEL[b]}"}
+                for c, lab in (("meth_window", "methods agree, windows"), ("meth_property", "methods agree, band groups"),
+                               ("window_d", "windows: own − other"), ("window_hit", "windows: hit"),
+                               ("property_d", "properties: own − other")):
+                    raw = diff_boot(ra[c], rb[c])[0]
+                    mm, lo, hi, na, nb, k = matched(ra, rb, c)
+                    row[lab] = "" if not np.isfinite(mm) else f"{mm:+.3f} [{lo:+.3f}, {hi:+.3f}] (raw {raw:+.3f})"
+                row["fields used (a / b), strata"] = f"{na} / {nb}, {k}"
+                rows.append(row)
         return pd.DataFrame(rows)
 
     def dependence_table():
@@ -593,6 +673,7 @@ def main() -> None:
     CON = pd.concat([contrast_table("ideal", "rest"), contrast_table("all", "wrong"), contrast_table("wrong_conf", "wrong_unc"),
                      contrast_table("ideal", "wrong")], ignore_index=True)
     DEP = dependence_table()
+    MATCH = matched_table([("all", "wrong"), ("ideal", "wrong"), ("wrong_conf", "wrong_unc"), ("ideal", "rest")])
     SIZES = sizes_table()
     VERD = verdict_table()
     RIV = rival_table()
@@ -681,6 +762,47 @@ def main() -> None:
     fig.savefig(FIG / "noise_vs_confidence.png")
     plt.close(fig)
 
+    # ---- noise against evidence, correct and misclassified apart: evidence ranked within species
+    NB = 5
+    fig, axes = plt.subplots(3, 2, figsize=(13, 11), gridspec_kw={"hspace": 0.45, "wspace": 0.22})
+    for c_, m in enumerate("TU"):
+        if not len(R[(m, "wrong")]):
+            continue
+        ra, rb = R[(m, "all")].copy(), R[(m, "wrong")].copy()
+        pool = pd.concat([ra.assign(g="all"), rb.assign(g="wrong")], ignore_index=True)
+        pool["q"] = pool.groupby("species").total.rank(pct=True)
+        pool["k"] = np.minimum((pool.q * NB).astype(int), NB - 1)
+        for r_, (y, ylab) in enumerate((("meth_window", "methods agree, windows (Spearman)"),
+                                        ("meth_property", "methods agree, band groups (Spearman)"),
+                                        ("window_d", "windows: own − other maps"))):
+            a = axes[r_, c_]
+            for g_ in ("all", "wrong"):
+                xs, ms_, los, his, ns_ = [], [], [], [], []
+                for k in range(NB):
+                    v = pool.loc[(pool.g == g_) & (pool.k == k), y].to_numpy(float)
+                    if np.isfinite(v).sum() < 5:
+                        continue
+                    mm, lo, hi = CT.boot(v)
+                    xs.append(k), ms_.append(mm), los.append(lo), his.append(hi), ns_.append(int(np.isfinite(v).sum()))
+                col = SCOL["all"] if g_ == "all" else SCOL["wrong"]
+                a.fill_between(xs, los, his, color=col, alpha=0.15, lw=0)
+                a.plot(xs, ms_, color=col, lw=1.8, marker="o", ms=4, label=LABEL[g_])
+                for x_, m_, n_ in zip(xs, ms_, ns_):
+                    a.annotate(str(n_), (x_, m_), textcoords="offset points", xytext=(4, 5 if g_ == "all" else -10),
+                               fontsize=6.5, color=col)
+            a.set_xticks(range(NB), [f"{100 * k // NB}–{100 * (k + 1) // NB} %" for k in range(NB)], fontsize=7)
+            a.set_xlabel("evidence for the true species, rank within the species (correct and misclassified pooled)", fontsize=7.5)
+            a.set_ylabel(ylab, fontsize=8)
+            if y == "window_d":
+                a.axhline(0, color="#c3c2b7", lw=1)
+            a.set_title(f"{MLAB[m]}", loc="left", fontsize=9.5)
+            if r_ == 0:
+                a.legend(frameon=False, fontsize=7.5, loc="lower right")
+    fig.suptitle("Correct and misclassified fields at the same evidence for the true species, ranked within each species "
+                 "(mean, 95 % interval, fields per point)", x=0.01, ha="left", fontsize=10)
+    fig.savefig(FIG / "noise_vs_evidence.png")
+    plt.close(fig)
+
     # ---- tables.md and REPORT_EE.md
     md = CT.md
     info = "".join(f"- {MLAB[m]}: {v['sampled']} misclassified fields sampled by the stored predictions, {v['explained']} "
@@ -689,7 +811,7 @@ def main() -> None:
                    for m, v in wrong_info.items())
     (FIG / "tables.md").write_text("\n\n".join([
         "# Tables", "## Subset sizes per species", md(SIZES), "## Pooled agreement with the AUC map", md(POOL),
-        "## Noise", md(NOISE), "## Contrasts", md(CON), "## Dependence on confidence and uncertainty (within species)", md(DEP),
+        "## Noise", md(NOISE), "## Contrasts", md(CON), "## Contrasts at matched species and evidence", md(MATCH), "## Dependence on confidence and uncertainty (within species)", md(DEP),
         "## Per species, TESSERA", md(species_table("T")), "## Per species, baseline", md(species_table("U")),
         "## Verdicts (secondary; n beside each)", md(VERD), "## Misclassified fields: the decision", md(RIV) if len(RIV) else "",
         "## Misclassified fields: counts", info]))
@@ -708,12 +830,16 @@ def main() -> None:
              "rows: three-month windows (labelled by their first month) and properties. Solid lines with dots are TESSERA, "
              "dotted lines with open squares the baseline, one colour per method. **Every line is scaled by the largest "
              "value of the same model and method on all correct fields of the species**, so weaker evidence is smaller "
-             "here (unlike the earlier report, where each line was scaled to its own largest value). Grey bars: the AUC of "
+             "here (unlike the earlier report, where each line was scaled to its own largest value); the misclassified column has "
+             "its own y range, in the same units, because the evidence against the true species there can be large. Grey bars: the AUC of "
              "the same block for the species, darker = main cue. Panel (g): NDVI of the species' classes with each model's "
              "main window on all correct fields and on the ideal subset; (h): per subset, fields, the share whose top "
              "window is a main AUC window, own minus other maps, and the methods' agreement on the windows.", "",
              "## Pooled", "", "![summary](figures/summary.png)", "", md(POOL), "", md(NOISE), "", "**Contrasts** (difference "
-             "of means, 95 % bootstrap interval):", "", md(CON), "", "**Dependence within species** (Spearman of the field's "
+             "of means, 95 % bootstrap interval):", "", md(CON), "", "**The same contrasts at matched species and evidence** "
+             "(strata: species × third of the species' total evidence for the true species, both groups pooled; per "
+             "stratum with three or more fields of both, the difference of means, weighted by the second group's fields; "
+             "the raw difference in brackets):", "", md(MATCH), "", "![noise against evidence](figures/noise_vs_evidence.png)", "", "**Dependence within species** (Spearman of the field's "
              "rank within its species against each measure):", "", md(DEP), "",
              "![per species](figures/species_summary.png)", "", "![noise against confidence](figures/noise_vs_confidence.png)", ""]
     if len(RIV):
@@ -730,6 +856,7 @@ def main() -> None:
     print(md(NOISE))
     print(md(CON))
     print(md(DEP))
+    print(md(MATCH))
     if len(RIV):
         print(md(RIV))
     print(info)
