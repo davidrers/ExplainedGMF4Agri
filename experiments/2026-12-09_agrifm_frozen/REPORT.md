@@ -16,7 +16,7 @@ already provide.
 |---|---|
 | Question | Does frozen AgriFM, given the token-grid decoder, map Estonia's crops as well as the main workflow's token-grid arms? (README.md) |
 | Arm | `agrifm_s2`: AgriFM's Sentinel-2 stem and Video Swin backbone, 87.7 M parameters, frozen and loaded strictly from the released checkpoint. Input: the twelve monthly composites in ten bands, under AgriFM's statistics. Each of its four stage outputs (40, 80, 160 and 320 m, temporal tokens on channels) feeds a 1 x 1 projection of 1.45 M parameters into the token-grid UNet decoder (12,869,376) and head (1,300); 14.3 M parameters are trainable. Trained end to end with the encoder frozen |
-| Reference | The main workflow's six arms at the same cell, `results/kshot/EE_2021_rev/*/P100_draw0_seed0` (45 epochs, 16 October 2026), read without being refitted |
+| Reference | The main workflow's six arms at the same cell, `results/kshot/EE_2021_rev/*/P100_draw0_seed0` (45 epochs, 16 October 2026), read without being refitted. All seven cells share the chip manifest (SHA-256 `6ecaae27...`), the split, the 20 classes and the 34,610 test parcels |
 | Chip set | `EE_2021_rev`, split `blocks4_buf1600_seed0__6b0eb4cb`: 4,898 training, 769 validation, 1,475 test chips; 86,909 training parcels; 34,610 test parcels |
 | Protocol | K = 100 %, draw 0, seed 0, 45 epochs, checkpoint of lowest validation loss; the token-grid arms' training settings (AdamW, lr 1e-4, weight decay 0.05, head dropout 0.1, cross-entropy, effective batch 4, D4 augmentation, 16-bit mixed precision) |
 | Run | UT HPC, job 884660, commit `0653afb`; 1 h 11 min wall time, of which 1.11 h was fitting; peak GPU memory 2.0 GB; no feature cache. It ran without failure. A pilot on `EE_2021_rev_mini` on the hub (0.115 Macro-F1 on 9 test chips) and the gate checks of `check_agrifm.py` came first (README) |
@@ -131,8 +131,8 @@ target is the land-cover fractions of a whole scene, with cropland as one class 
 The gate checks on the pilot already pointed this way. A linear probe of the frozen features beat the same
 network with random weights clearly only at 320 m, and the averaged composites matched or beat it at 80 and
 160 m. Before the run I expected AgriFM to land below the token-grid arms' 0.58 to 0.66. It landed at 0.581, at
-the bottom edge of that range, so the probe was right about the direction. The probe ran on 9 test chips and
-was weak evidence either way.
+the bottom edge of that range rather than below it, so the warning was only half borne out. The probe ran on 9
+test chips and was weak evidence either way.
 
 **The native 40 m level helps the edges a little, if at all.** AgriFM's pyramid has real 40 m and 80 m content,
 where the ViT arms upsample 160 m tokens. Its boundary mIoU (0.088) is slightly above TerraMind's (0.083),
@@ -174,8 +174,8 @@ cheap; it is simply not better.
   instruction "add to the main workflow", and this result does not support it.
 * **Fine-tuned AgriFM**, as an experiment, would test the setting its authors use. The arm exists, so the change is
   small: a copy of the arm with the encoder trainable, as in `experiments/2026-10-15_kshot_finetune`. By the fine-tuning experiment of
-  October (`experiments/2026-10-15_kshot_finetune`), the token-grid arms gained about 0.01 when fine-tuned, so a
-  large gain would be specific to AgriFM.
+  October (`experiments/2026-10-15_kshot_finetune`), the token-grid arms gained about 0.01 in validation when
+  fine-tuned, with the test score following the checkpoint, so a large gain would be specific to AgriFM.
 * **A temporal probe**, to test the hypothesis above: the same linear probe on the 40 m features of each of
   AgriFM's three temporal tokens, compared with Prithvi's monthly features, on the classes that lose most (rye,
   oats, spring rapeseed). It needs no fit and runs on the hub.
