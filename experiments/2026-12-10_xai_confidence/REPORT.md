@@ -16,33 +16,44 @@ two-head workflow, K = 100 %):
 
    Among correct fields, how well an explanation matches the AUC map depends on the crop, not on the field's
    confidence.
-2. **Are the explanations of misclassified fields noisier? Yes in the raw numbers, but mostly because these fields
-   carry little evidence for their true crop.** All figures below are for the explanation of the field's true crop:
+2. **Are the explanations of misclassified fields noisier? Yes in the raw numbers, but this is largely what weak
+   evidence does.** All figures below are for the explanation of the field's true crop:
    - **Raw:** the methods agree less (TESSERA 0.72 vs 0.78, baseline 0.77 vs 0.85). Fields of a species resemble
      each other less (0.37 vs 0.69 and 0.71). The top window is a main cue in 18 % and 30 % of fields, against
      39 % and 50 %; for TESSERA that is below chance (24 %).
    - **Why:** misclassified fields have almost no evidence for their true crop (log p 0.09 vs 3.57 for TESSERA, 0.97
      vs 4.37 for the baseline), and ranking near-zero attributions is noisy by construction.
-   - **Same species, same evidence:** compared within the species and the same third of its evidence, **the methods
-     agree as well on misclassified fields as on correct ones** (TESSERA +0.024 [−0.019, +0.066], baseline +0.003
-     [−0.035, +0.041]).
-   - **What remains:** a lower agreement with the AUC map, about 0.10 in the share of fields whose top window is a
-     main cue (baseline +0.12 [+0.03, +0.21], TESSERA +0.10 [−0.00, +0.21]).
+   - **Same species, same evidence:** compared within the species and the same part of its evidence, the gap in
+     the methods' agreement shrinks:
+     - **Baseline:** from 0.074 to between −0.03 and +0.03, depending on how the fields are matched.
+     - **TESSERA:** from 0.056 to between +0.02 and +0.06.
+     - **Regression on species, evidence and its size:** +0.03 [−0.01, +0.06] and +0.02 [−0.01, +0.06].
 
-**What the wrong decision rests on.** The evidence for the crop the model *predicts* follows the AUC map of the
-field's *true* crop more than that of the predicted one (Spearman difference +0.14 [+0.08, +0.20] TESSERA, +0.07
-[+0.02, +0.13] baseline, on the windows). Misclassified fields fail to look like their crop in the very windows where
-that crop is recognised, and the model reads those windows as the other crop. Misclassified wheat, for instance,
-loses most of its wheat evidence in April to June, wheat's main AUC window (figure below).
+     The weak evidence therefore explains roughly half (TESSERA) to all (baseline) of the extra noise.
+   - **Agreement with the AUC map:** its gap also shrinks to no difference that holds across matchings. The share
+     of hits ranges from −0.06 to +0.12.
+
+**What the wrong decision rests on.** On the windows, the evidence for the crop the model *predicts* ranks the
+*true* crop's key windows higher than the predicted crop's own (Spearman with the true crop's map minus with the
+predicted crop's: +0.14 [+0.08, +0.20] TESSERA, +0.07 [+0.02, +0.13] baseline). For the cereals the evidence for the
+true crop in its own main AUC windows is negative on misclassified fields, against positive on correct ones:
+- wheat (April to June, May to July): −2.25 and −1.66 log p, against +0.63 and +0.81;
+- rye: −2.80 and −2.09;
+- barley: −1.12 and −2.04.
+
+These fields look least like their crop where that crop is recognised. For the other crops the evidence in their
+main windows is smaller on misclassified fields but stays positive.
 
 **Confident against uncertain errors.** Confidently wrong fields have even less evidence for the true crop
 (TESSERA −0.39 vs +0.59 log p). At the same species and evidence:
-- **Baseline:** their explanations are noisier (methods −0.06 [−0.10, −0.03], band groups −0.08 [−0.14, −0.02]).
-- **TESSERA:** no difference (−0.03 [−0.08, +0.02]).
+- **Baseline:** their explanations are noisier under every matching (methods −0.06 to −0.09; regression −0.075
+  [−0.115, −0.033]; band groups about −0.08).
+- **TESSERA:** about −0.03 under every matching, with intervals spanning 0 (regression −0.04 [−0.09, +0.01]).
 
 In this in-domain setting, where the models are well calibrated (parcel ECE 0.015), confidence and uncertainty
 therefore do not tell which correct explanations are closer to the data. The noise of an explanation mostly measures
-how little evidence the field carries for the explained crop.
+how little evidence the field carries for the explained crop. Beyond that, only the baseline's confident errors are
+noisier.
 
 ## Setup
 
@@ -134,8 +145,8 @@ species.
 | baseline | ideal − rest, raw | +0.002 [-0.023, +0.026] | -0.040 [-0.087, +0.008] | +0.082 [-0.017, +0.176] | -0.012 [-0.119, +0.091] | -0.007 [-0.077, +0.065] |
 | TESSERA | correct − misclassified, raw | +0.056 [+0.029, +0.084] | -0.012 [-0.058, +0.032] | +0.204 [+0.143, +0.266] | +0.157 [+0.092, +0.227] | +0.111 [+0.061, +0.160] |
 | baseline | correct − misclassified, raw | +0.074 [+0.049, +0.099] | -0.011 [-0.051, +0.031] | +0.209 [+0.139, +0.277] | +0.110 [+0.038, +0.181] | +0.175 [+0.121, +0.225] |
-| TESSERA | correct − misclassified, **matched** | +0.024 [-0.019, +0.066] | -0.038 [-0.120, +0.037] | +0.100 [-0.003, +0.205] | +0.045 [-0.039, +0.131] | +0.074 [-0.002, +0.148] |
-| baseline | correct − misclassified, **matched** | +0.003 [-0.035, +0.041] | -0.010 [-0.075, +0.052] | +0.117 [+0.028, +0.208] | -0.008 [-0.087, +0.075] | +0.088 [+0.012, +0.167] |
+| TESSERA | correct − misclassified, matched (thirds) | +0.024 [-0.019, +0.066] | -0.038 [-0.120, +0.037] | +0.100 [-0.003, +0.205] | +0.045 [-0.039, +0.131] | +0.074 [-0.002, +0.148] |
+| baseline | correct − misclassified, matched (thirds) | +0.003 [-0.035, +0.041] | -0.010 [-0.075, +0.052] | +0.117 [+0.028, +0.208] | -0.008 [-0.087, +0.075] | +0.088 [+0.012, +0.167] |
 | TESSERA | confident − uncertain errors, matched | -0.031 [-0.080, +0.017] | +0.056 [-0.017, +0.128] | -0.011 [-0.094, +0.070] | -0.013 [-0.094, +0.074] | -0.097 [-0.169, -0.025] |
 | baseline | confident − uncertain errors, matched | -0.062 [-0.097, -0.026] | -0.083 [-0.144, -0.021] | -0.039 [-0.123, +0.046] | -0.038 [-0.104, +0.032] | +0.008 [-0.062, +0.077] |
 
@@ -145,6 +156,55 @@ on evidence alone, without the species, gave the opposite sign for the hits. The
 mostly a property of the crop (median log p 0.7 for rye, 1.0 for wheat, 8.2 for potatoes on the baseline's correct
 fields), so bins pooled over species compare rye with potatoes. Every contrast, with the ideal subset against
 misclassified fields too, is in [REPORT_EE.md](REPORT_EE.md) and `figures/tables.md`.
+
+**How much depends on the matching.** The same correct − misclassified contrast, matched on halves, thirds,
+quarters and fifths of each species' evidence, and from one regression with species indicators, the evidence and its
+size. The size term is there because the methods' agreement against evidence is V-shaped (figure further down).
+
+![robustness](figures/matched_robustness.png)
+
+| model | measure | raw | species × halves | × thirds (main) | × quarters | × fifths | regression |
+|---|---|---|---|---|---|---|---|
+| TESSERA | methods agree, windows | +0.056 [+0.029, +0.084] | +0.032 [-0.035, +0.093] | +0.024 [-0.019, +0.066] | +0.044 [-0.021, +0.110] | +0.059 [+0.011, +0.111] | +0.020 [-0.014, +0.059] |
+| TESSERA | windows: hit | +0.204 [+0.143, +0.266] | +0.041 [-0.037, +0.130] | +0.100 [-0.003, +0.205] | +0.011 [-0.089, +0.127] | +0.071 [-0.038, +0.186] | +0.021 [-0.047, +0.098] |
+| TESSERA | properties: own − other | +0.111 [+0.061, +0.160] | +0.096 [+0.021, +0.175] | +0.074 [-0.002, +0.148] | +0.066 [-0.042, +0.167] | +0.097 [+0.014, +0.186] | -0.022 [-0.090, +0.049] |
+| baseline | methods agree, windows | +0.074 [+0.049, +0.099] | -0.032 [-0.090, +0.036] | +0.003 [-0.035, +0.041] | -0.020 [-0.058, +0.021] | -0.011 [-0.059, +0.039] | +0.029 [-0.006, +0.062] |
+| baseline | windows: hit | +0.209 [+0.139, +0.277] | -0.055 [-0.173, +0.060] | +0.117 [+0.028, +0.208] | +0.082 [-0.129, +0.276] | -0.020 [-0.145, +0.112] | +0.016 [-0.059, +0.101] |
+| baseline | properties: own − other | +0.175 [+0.121, +0.225] | +0.182 [+0.020, +0.352] | +0.088 [+0.012, +0.167] | +0.056 [-0.099, +0.205] | +0.091 [-0.012, +0.192] | +0.038 [-0.040, +0.116] |
+
+**Reading.**
+- **Every adjusted estimate is far below the raw gap.**
+- **Methods' agreement:** the baseline's remaining gap scatters around 0. TESSERA's stays positive, +0.02 to +0.06,
+  but only one of the five intervals excludes 0.
+- **Hits:** swing from −0.06 to +0.12 with the matching.
+- **Properties' own − other:** stays positive in the matchings (+0.06 to +0.18) and falls to about 0 in the
+  regression.
+
+None of the three holds as a difference beyond evidence. The band-group agreement and own − other on the windows
+behave the same way (`figures/tables.md`).
+
+**Evidence for the true crop in its main AUC windows** (SHAP summed over those windows, log p; mean and 95 %
+interval):
+
+| species | main AUC windows | TESSERA: correct | TESSERA: misclassified | baseline: correct | baseline: misclassified |
+|---|---|---|---|---|---|
+| barley | Jun-Aug, Jul-Sep | +1.27 [+1.02, +1.51] | -1.12 [-1.64, -0.62] | +0.57 [+0.31, +0.81] | -2.04 [-2.64, -1.48] |
+| buckwheat | Jul-Sep, Aug-Oct | +5.99 [+5.62, +6.34] | +1.69 [+0.55, +2.85] | +8.97 [+8.66, +9.28] | +3.08 [+2.04, +4.19] |
+| dry pulses | Mar-May, May-Jul | +3.44 [+3.24, +3.65] | -0.31 [-0.86, +0.25] | +5.17 [+5.01, +5.35] | +1.95 [+1.57, +2.36] |
+| forage legumes | Aug-Oct, Sep-Nov | +0.69 [+0.42, +0.96] | -0.15 [-0.40, +0.07] | +1.59 [+1.29, +1.90] | +1.32 [+1.08, +1.57] |
+| grassland | Jun-Aug to Oct-Dec | +2.28 [+1.83, +2.74] | +0.28 [-0.83, +1.32] | +5.16 [+4.81, +5.50] | +4.02 [+3.44, +4.56] |
+| maize | Jul-Sep | +5.42 [+5.16, +5.65] | +0.46 [-0.62, +1.40] | +5.17 [+4.89, +5.43] | +0.11 [-0.71, +0.90] |
+| oats | May-Jul, Jun-Aug | +5.09 [+4.70, +5.48] | +2.70 [+2.14, +3.24] | +5.31 [+4.82, +5.80] | +2.84 [+2.01, +3.65] |
+| potatoes | Apr-Jun, May-Jul, Jun-Aug | +9.79 [+8.94, +10.63] | +0.81 [-2.41, +3.77] | +12.92 [+12.44, +13.38] | +6.02 [+3.13, +8.47] |
+| rapeseed | May-Jul, Jun-Aug | +6.30 [+6.00, +6.59] | +1.94 [+0.83, +2.97] | +9.06 [+8.77, +9.34] | +1.63 [+0.39, +2.73] |
+| rye | Apr-Jun, May-Jul | +0.25 [-0.03, +0.52] | -2.80 [-3.99, -1.71] | +1.62 [+1.23, +2.02] | -2.09 [-3.49, -0.84] |
+| wheat | Apr-Jun, May-Jul | +0.63 [+0.31, +0.90] | -2.25 [-2.75, -1.80] | +0.81 [+0.51, +1.08] | -1.66 [-2.02, -1.32] |
+
+**Reading.** In every species the misclassified fields carry much less evidence in their crop's main windows.
+- **Negative for both models:** barley, rye and wheat.
+- **Nearly 0 or not clear:** maize, dry pulses and forage legumes for TESSERA, maize for the baseline.
+- **The baseline:** keeps more main-window evidence than TESSERA on misclassified grassland, forage legumes, dry
+  pulses and potatoes.
 
 ![noise against evidence](figures/noise_vs_evidence.png)
 
@@ -159,7 +219,7 @@ groups, and own − other on the windows; numbers are fields per point.
   intervals. The bins here are pooled fifths. Matched within species and evidence thirds (table above) the gap is
   +0.02 and +0.00.
 - **Own − other on the windows:** lower for misclassified fields at every shared rank, but matched within species
-  the difference is not clear (+0.05 TESSERA, −0.01 baseline). The share of hits keeps a gap of about 0.10.
+  the difference is not clear (+0.05 TESSERA, −0.01 baseline), and neither is the hits' gap across matchings.
 
 ![noise against confidence](figures/noise_vs_confidence.png)
 
@@ -255,27 +315,31 @@ The full table is in [REPORT_EE.md](REPORT_EE.md).
   their explanations' faithfulness.
 - **The fixed thresholds** raise the hits only by changing the crop mix.
 
-**Misclassified fields: two effects, which the matched comparison separates.**
-1. **A signal-strength effect.** Their true crop has little evidence, so attributions are small and their rankings
-   noisy. The methods' disagreement and part of the AUC-map gap come from this, and they vanish at the same evidence
-   and species.
-2. **A content effect.** At the same evidence, misclassified fields still put their evidence less often in the main
-   AUC window of their crop: about 0.10 fewer hits; 0.09 lower own − other on the properties for the baseline. And
-   the evidence for the predicted crop sits in the true crop's windows.
+**Misclassified fields: mostly a signal-strength effect.**
+- **The mechanism:** their true crop has little evidence, so the attributions are small and their rankings noisy.
+- **What it explains:** the methods' disagreement and the gap to the AUC map, roughly half to all of each.
+- **What is left at the same species and evidence:** no difference that holds across matchings. At most TESSERA's
+  methods' agreement stays about 0.02 to 0.06 lower.
 
-So the explanation of an error is not noise: it points at the windows where the field departs from its crop.
-That is diagnostic, but it is only visible in the explanation of the predicted crop or in the sign of the evidence
-for the true crop, not in the methods' agreement.
+So the methods' agreement says little about an error beyond what the evidence for the true crop already says.
 
-**Confident errors.** For the baseline, confidently wrong fields give noisier explanations even at matched
-evidence; for TESSERA they do not. The confidently wrong fields are the uncertainty blind spot. Here their
+**Where the error shows is in the content of the explanation.**
+- **Cereals:** the true crop's evidence turns negative in its main windows.
+- **Decision windows:** the evidence for the predicted crop ranks the true crop's key windows first.
+
+So an explanation of an error is not just noise. Its sign and its windows point at where the field departs from its
+crop. That reading is diagnostic, and the methods' agreement cannot give it.
+
+**Confident errors.** For the baseline, confidently wrong fields give noisier explanations under every matching and
+in the regression. For TESSERA the difference points the same way but stays within noise. The confidently wrong fields are the uncertainty blind spot. Here their
 explanations differ from the uncertain errors' mainly in having less evidence for the true crop. Telling them apart
 by explanation alone would need a measure beyond the methods' agreement, for example the predicted crop's evidence
 against the true crop's map.
 
 **The two models.** The baseline agrees more with the AUC map than TESSERA on correct fields, as in
 `2026-12-03_xai_unet_baseline`. On misclassified fields both lose about 0.20 of hits, and both show the same pattern
-in the decision explanation. Confidence does not change either model's agreement.
+in the decision explanation. On misclassified fields the baseline keeps more evidence for the true crop in that
+crop's main windows than TESSERA does. Confidence does not change either model's agreement.
 
 ## Caveats
 
@@ -289,13 +353,15 @@ in the decision explanation. Confidence does not change either model's agreement
   rapeseed near 0.99.
 - **Fields agree.** The groups differ in size (ideal median 15 fields, rest 22, misclassified pairs 10 to 12), and
   confident fields are typical by selection. This measure is not used for the answer.
-- **The matched contrast describes the overlap only:** about a third of the fields. Matching on the signed evidence
-  also mixes fields pushed hard away from their crop, where the methods agree well, with near-zero ones.
-- **Many intervals.** Some 40 intervals are reported in the contrast tables. A few exclude 0 by chance, for example
-  TESSERA's ideal − rest at matched evidence on own − other (−0.07 [−0.13, −0.02]). Only consistent patterns are used
-  above.
-- **Small groups.** Maize has 5 and 8 misclassified fields, so its misclassified panel is not drawn for TESSERA.
-  Potatoes have 18 and 21.
+- **The matched contrast describes the overlap only:** a third of the fields, or less with finer strata. It is
+  sensitive to the matching, so the answer rests on the range over matchings and the regression, not on one scheme.
+  `noise_vs_evidence.png` bins pooled fifths without balancing species, so its gaps are larger than the matched
+  ones.
+- **Many intervals.** Some 40 intervals are reported in the contrast tables, and some exclude 0 by chance, for
+  example TESSERA's ideal − rest at matched evidence on own − other (−0.07 [−0.13, −0.02]). Only patterns that hold
+  across matchings are used above.
+- **Small groups.** Maize has 5 and 8 misclassified fields; its misclassified panels are drawn but rest on very few
+  fields. Potatoes have 18 and 21.
 - **Defining wrong.** Misclassified means wrong by the explained score, not by the pixel majority. 27 and 23 sampled
   fields were right by the explained score and left out.
 - **Scope.** One fit per model, Estonia only, in-domain, where calibration is good. Under shift, where calibration

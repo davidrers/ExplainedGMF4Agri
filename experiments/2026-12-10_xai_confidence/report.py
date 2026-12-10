@@ -183,6 +183,23 @@ def matched(ra: pd.DataFrame, rb: pd.DataFrame, col: str, n_bins: int = 3, min_n
             int(sum(len(a_) for a_, _ in parts)), int(sum(len(b_) for _, b_ in parts)), len(parts))
 
 
+def regress(ra: pd.DataFrame, rb: pd.DataFrame, col: str, n: int = 1000, seed: int = 0):
+    """``ra − rb`` in ``col`` from one least-squares fit on both groups with species indicators, the total evidence
+    and its size (|total|: the methods' agreement against evidence is V-shaped); interval by resampling fields."""
+    d = pd.concat([ra.assign(_b=0.0), rb.assign(_b=1.0)], ignore_index=True)
+    d = d[np.isfinite(d[col].astype(float)) & np.isfinite(d.total.astype(float))]
+    sp = sorted(d.species.unique())[1:]
+
+    def fit(dd):
+        X = np.column_stack([np.ones(len(dd)), dd._b, dd.total, np.abs(dd.total)]
+                            + [(dd.species == t).to_numpy(float) for t in sp])
+        return -np.linalg.lstsq(X.astype(float), dd[col].to_numpy(float), rcond=None)[0][1]
+
+    rng = np.random.default_rng(seed)
+    bs = [fit(d.iloc[rng.integers(0, len(d), len(d))]) for _ in range(n)]
+    return float(fit(d)), float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+
+
 def ci(v) -> str:
     m, lo, hi = CT.boot(np.asarray(v, float))
     return "" if not np.isfinite(m) else f"{m:+.3f} [{lo:+.3f}, {hi:+.3f}]"
@@ -596,6 +613,59 @@ def main() -> None:
                 rows.append(row)
         return pd.DataFrame(rows)
 
+    ROB_SCHEMES = [("halves", 2), ("thirds (main)", 3), ("quarters", 4), ("fifths", 5)]
+    ROB_COLS = [("meth_window", "methods agree, windows"), ("meth_property", "methods agree, band groups"),
+                ("window_hit", "windows: hit"), ("window_d", "windows: own − other"), ("property_d", "properties: own − other")]
+
+    def robustness():
+        """correct − misclassified under several matchings and one regression, per model and measure."""
+        out = {}
+        for m in "TU":
+            ra, rb = R[(m, "all")], R[(m, "wrong")]
+            if not len(rb):
+                continue
+            for c, _ in ROB_COLS:
+                out[(m, c, "raw")] = diff_boot(ra[c], rb[c])
+                for lab, nb in ROB_SCHEMES:
+                    out[(m, c, lab)] = matched(ra, rb, c, n_bins=nb)[:3]
+                out[(m, c, "regression")] = regress(ra, rb, c)
+        return out
+
+    def robustness_table(rob):
+        rows = []
+        for m in "TU":
+            for c, clab in ROB_COLS:
+                if (m, c, "raw") not in rob:
+                    continue
+                row = {"model": MLAB[m], "measure": clab}
+                for lab in ["raw"] + [l_ for l_, _ in ROB_SCHEMES] + ["regression"]:
+                    mm, lo, hi = rob[(m, c, lab)]
+                    row[lab] = "" if not np.isfinite(mm) else f"{mm:+.3f} [{lo:+.3f}, {hi:+.3f}]"
+                rows.append(row)
+        return pd.DataFrame(rows)
+
+    def main_window_table():
+        """SHAP evidence for the true species summed over its main AUC windows (log p), correct and misclassified."""
+        rows = []
+        for s in keep_sp:
+            auc = maps[s]["window"]
+            main = auc >= np.nanmax(auc) - UF.TIE
+            row = {"species": s, "main AUC windows": ", ".join(np.array(WN)[main])}
+            for m in "TU":
+                for sub in ("all", "wrong"):
+                    if (m, sub) not in G or not len(R[(m, sub)]):
+                        continue
+                    Xd, _ = G[(m, sub)]
+                    ii = rows_of(m, sub, s)
+                    key = f"{MLAB[m]}: {'correct' if sub == 'all' else 'misclassified'}"
+                    if len(ii) < MIN_N:
+                        row[key] = f"— ({len(ii)})"
+                        continue
+                    mm, lo, hi = CT.boot(Xd["window"]["SHAP"][ii][:, main].sum(1))
+                    row[key] = f"{mm:+.2f} [{lo:+.2f}, {hi:+.2f}]"
+            rows.append(row)
+        return pd.DataFrame(rows)
+
     def dependence_table():
         from scipy.stats import spearmanr
 
@@ -700,6 +770,9 @@ def main() -> None:
     CON = pd.concat([contrast_table("ideal", "rest"), contrast_table("all", "wrong"), contrast_table("wrong_conf", "wrong_unc"),
                      contrast_table("ideal", "wrong")], ignore_index=True)
     DEP = dependence_table()
+    ROB = robustness()
+    ROBT = robustness_table(ROB)
+    MAINW = main_window_table()
     MATCH = matched_table([("all", "wrong"), ("ideal", "wrong"), ("wrong_conf", "wrong_unc"), ("ideal", "rest")])
     SIZES = sizes_table()
     VERD = verdict_table()
@@ -831,6 +904,33 @@ def main() -> None:
     fig.savefig(FIG / "noise_vs_evidence.png")
     plt.close(fig)
 
+    # ---- robustness of correct − misclassified to the matching
+    if ROB:
+        labs = ["raw"] + [l_ for l_, _ in ROB_SCHEMES] + ["regression"]
+        fig, axes = plt.subplots(1, len(ROB_COLS), figsize=(18, 3.6), sharey=True, gridspec_kw={"wspace": 0.25})
+        for a, (c, clab) in zip(axes, ROB_COLS):
+            for k, lab in enumerate(labs):
+                for m, dy in (("T", -0.13), ("U", 0.13)):
+                    if (m, c, lab) not in ROB:
+                        continue
+                    mm, lo, hi = ROB[(m, c, lab)]
+                    a.plot([lo, hi], [k + dy, k + dy], color=MCOL[m], lw=1.8)
+                    a.plot(mm, k + dy, "o" if m == "T" else "s", color=MCOL[m], ms=6, mfc=MCOL[m] if m == "T" else "white")
+            a.axvline(0, color="#c3c2b7", lw=1)
+            a.axhspan(0.5, len(labs) - 0.5, color="#f3f2ee", zorder=0)
+            a.set_title(clab, loc="left", fontsize=9.5)
+            a.set_xlabel("correct − misclassified, 95 % interval", fontsize=8)
+        axes[0].set_yticks(range(len(labs)), ["raw difference"] + [f"matched: species × {l_}" for l_, _ in ROB_SCHEMES]
+                           + ["regression: species, evidence, |evidence|"], fontsize=8)
+        axes[0].invert_yaxis()
+        fig.legend(handles=[Line2D([0], [0], color=MCOL["T"], marker="o", lw=1.8, label="TESSERA"),
+                            Line2D([0], [0], color=MCOL["U"], marker="s", mfc="white", lw=1.8, label="PRUE baseline")],
+                   frameon=False, fontsize=8, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.08))
+        fig.suptitle("Correct − misclassified fields: raw, and at the same species and evidence under several matchings "
+                     "(shaded: adjusted for evidence)", x=0.01, ha="left", y=1.16, fontsize=10)
+        fig.savefig(FIG / "matched_robustness.png")
+        plt.close(fig)
+
     # ---- tables.md and REPORT_EE.md
     md = CT.md
     info = "".join(f"- {MLAB[m]}: {v['sampled']} misclassified fields sampled by the stored predictions, {v['explained']} "
@@ -839,7 +939,9 @@ def main() -> None:
                    for m, v in wrong_info.items())
     (FIG / "tables.md").write_text("\n\n".join([
         "# Tables", "## Subset sizes per species", md(SIZES), "## Pooled agreement with the AUC map", md(POOL),
-        "## Noise", md(NOISE), "## Contrasts", md(CON), "## Contrasts at matched species and evidence", md(MATCH), "## Dependence on confidence and uncertainty (within species)", md(DEP),
+        "## Noise", md(NOISE), "## Contrasts", md(CON), "## Contrasts at matched species and evidence", md(MATCH),
+        "## Correct − misclassified under several matchings", md(ROBT),
+        "## Evidence for the true species in its main AUC windows (SHAP, log p)", md(MAINW), "## Dependence on confidence and uncertainty (within species)", md(DEP),
         "## Per species, TESSERA", md(species_table("T")), "## Per species, baseline", md(species_table("U")),
         "## Verdicts (secondary; n beside each)", md(VERD), "## Misclassified fields: the decision", md(RIV) if len(RIV) else "",
         "## Misclassified fields: which map each explanation follows", md(PAIRT) if len(PAIRT) else "",
@@ -868,7 +970,11 @@ def main() -> None:
              "of means, 95 % bootstrap interval):", "", md(CON), "", "**The same contrasts at matched species and evidence** "
              "(strata: species × third of the species' total evidence for the true species, both groups pooled; per "
              "stratum with three or more fields of both, the difference of means, weighted by the second group's fields; "
-             "the raw difference in brackets):", "", md(MATCH), "", "![noise against evidence](figures/noise_vs_evidence.png)", "", "**Dependence within species** (Spearman of the field's "
+             "the raw difference in brackets):", "", md(MATCH), "", "**Correct − misclassified under several matchings** "
+             "(species × halves to fifths of the species' evidence; regression with species, the evidence and its size):",
+             "", md(ROBT), "", "![robustness](figures/matched_robustness.png)", "",
+             "**Evidence for the true species in its main AUC windows** (SHAP summed over the windows, log p):", "",
+             md(MAINW), "", "![noise against evidence](figures/noise_vs_evidence.png)", "", "**Dependence within species** (Spearman of the field's "
              "rank within its species against each measure):", "", md(DEP), "",
              "![per species](figures/species_summary.png)", "", "![noise against confidence](figures/noise_vs_confidence.png)", ""]
     if len(RIV):
@@ -888,6 +994,8 @@ def main() -> None:
     print(md(CON))
     print(md(DEP))
     print(md(MATCH))
+    print(md(ROBT))
+    print(md(MAINW))
     if len(RIV):
         print(md(RIV))
         print(md(PAIRT))

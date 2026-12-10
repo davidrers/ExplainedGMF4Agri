@@ -50,10 +50,12 @@ answer and the analysis.
   methods' agreement −0.015 and +0.002, all intervals spanning 0. Only the fields of a species resemble each other
   more.
 - **Misclassified fields** are noisier and further from the AUC map in the raw numbers (methods 0.72 vs 0.78 and
-  0.77 vs 0.85; hits 18 % and 30 % against 39 % and 50 %). The noise is explained by their near-zero evidence for
-  the true crop: at the same species and evidence the methods agree as well as on correct fields (+0.02, +0.00).
-  About 0.10 fewer hits on the AUC map remain.
-- **The wrong decision** rests on the windows of the true crop's map: the evidence for the predicted crop follows the
-  true crop's map more than its own (+0.14 TESSERA, +0.07 baseline).
+  0.77 vs 0.85; hits 18 % and 30 % against 39 % and 50 %). This is largely their near-zero evidence for the true
+  crop. At the same species and evidence the methods' gap shrinks to −0.03 to +0.03 (baseline) and +0.02 to +0.06
+  (TESSERA) depending on the matching, and no AUC-map gap holds across matchings.
+- **The wrong decision:** the evidence for the predicted crop ranks the true crop's key windows above its own (+0.14
+  TESSERA, +0.07 baseline). For wheat, rye and barley the true crop's evidence in its main windows turns negative.
+- **Confident errors:** the baseline's are noisier than its uncertain ones at the same evidence (regression −0.075
+  [−0.115, −0.033]); TESSERA's are not clearly so.
 - **Fault fixed:** the baseline's IG of a second target repeated the first; recomputed. The source runs are
   unaffected.
