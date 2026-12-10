@@ -1,0 +1,14 @@
+# The crop-only pipeline with its segmentation head replaced by a parcel classification head (user, 10 December
+# 2026): same arms (configs/arms/, unchanged), encoders, neck and decoder, chips, split, per-class draw, D4
+# augmentation, 45 epochs and checkpoint of lowest validation loss; the decoder is trained again, end to end with
+# the new head. The 10 m arms (TESSERA v2, AlphaEarth) have no decoder in the crop-only pipeline, so their
+# "same pipeline, new head" run is experiments/2026-12-09_parcel_classification and is not repeated here.
+name: 2026-12-10_parcel_head_on_decoder
+workflow: parcel_decoder
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, unet_r18_scratch_s2s1]
+budgets_pct: [100, 20, 5]
+draws: [0]
+seeds: [0]
+epochs: 45
+checkpoint: val_loss           # lowest validation loss, here per parcel
+head: {hidden: [512, 256], dropout: 0.2}   # the parcel MLP of experiments/2026-12-09_parcel_classification
