@@ -13,7 +13,9 @@ workflow and for the raw bands, at K = 100, 20 and 5 %.
 - **It separates the encoder from the decoder.** The crop-only workflow puts a 53 M parameter decoder on the
   token-grid models and a 0.2 M per-pixel MLP on the 10 m embeddings. Here every arm gets the same head.
 - **It is the setting where declarations exist** (IACS, the EuroCrops benchmarks): the parcel outline is known at
-  test time, which the segmentation workflow does not use.
+  test time. The crop-only parcel score needs it too, to count each parcel's pixel votes; here features are averaged
+  inside it before the classifier instead of decisions after it. The head gives no pixel map, so it does not apply
+  to finding fields (RQ1.1's panoptic setting).
 
 **What it varies.** Only the head (user, 9 December 2026). Kept from the crop-only workflow: chip set
 `EE_2021_rev`, split `blocks4_buf1600_seed0__6b0eb4cb`, the per-class percentage draw (86,909, 17,390 and 4,354
@@ -41,8 +43,9 @@ scores (`gfm4agri.benchmark.parcel_metrics.score_parcels`).
   batch 32 parcels, the same for every arm. No D4 augmentation.
 - **Token features** are encoded once per chip (the identity variant of the core's `generate_embeddings`), about
   140 GB for TerraMind and THOR and 225 GB for Prithvi on a cluster node's scratch, deleted when the job ends.
-- **Seeds 0, 1 and 2.** The features are extracted once per arm, so the extra seeds cost minutes. Seed 0 is compared
-  fit by fit with the crop-only grid (`results/kshot/EE_2021_rev/`, one seed).
+- **Seeds 0, 1 and 2.** The features are extracted once per arm, so the extra seeds cost minutes. The reference is the
+  crop-only grid (`results/kshot/EE_2021_rev/`, draw 0, one seed): the head's mean and seed range are set against
+  that single fit, which shares only the draw.
 
 **How to run.**
 
@@ -58,4 +61,14 @@ reference, prediction, probabilities); `summary.csv`.
 **Report.** `poetry run python experiments/2026-12-09_parcel_classification/report.py --chips EE_2021_rev` writes
 `figures/`; `REPORT.md` is written from them.
 
-**Outcome.** Pending.
+**Outcome** (10 December 2026, [REPORT.md](REPORT.md)).
+- **Classifying each parcel once beats segmenting and voting for TESSERA v2, AlphaEarth and the raw bands.**
+  - TESSERA v2 reaches 0.661, 0.625 and 0.573 parcel Macro-F1 at K = 100, 20 and 5 %, against its vote's 0.602, 0.574 and 0.502.
+  - The gain sits in parcels under 1 ha and in small-field classes (potatoes, fresh vegetables, orchards).
+- **Under the same head, the raw S2 + S1 bands (0.646, 0.607, 0.537) beat every crop-only vote and tie TESSERA at 100 and 20 %.**
+  - TESSERA leads by 0.036 at 5 % only.
+  - AlphaEarth sits 0.08 to 0.10 below the raw bands.
+- **The token-grid models fall 0.10 to 0.24 below the raw bands.**
+  - Their 39 to 49 M parameter head memorises the training parcels: validation loss is lowest at epochs 1 to 4.
+  - Their gap sits in small parcels, so the token size may matter as much as the head.
+  - Those rows say little about the encoders until a small-head refit on the saved features.
