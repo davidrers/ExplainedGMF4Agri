@@ -53,7 +53,7 @@ Mean of seeds 0 to 2, with the range over seeds as the band. Test Macro-F1 per p
 
 The figure shows three tiers:
 - **Top:** TESSERA and the raw bands. Their seed ranges touch at 100 % and overlap at 20 %; at 5 % they are apart, TESSERA above by 0.036.
-- **Middle:** AlphaEarth, flatter in K than the others.
+- **Middle:** AlphaEarth, flatter in K than the raw bands and the token-grid models.
 - **Bottom:** the token-grid models, which lose the most as K falls.
 
 Accuracy and kappa per parcel follow the same order (TESSERA 0.813 / 0.736, raw bands 0.808 / 0.725 at 100 %).
@@ -77,7 +77,7 @@ The bar chart shows seed 0 as the bar and the range over the three seeds as the 
 fit, so the difference carries the head's seed spread only.
 - **TESSERA, AlphaEarth and the raw bands:** every seed is above the vote, in every cell. The smallest margin is AlphaEarth at 5 %, with seeds from +0.014 to +0.050.
 - **Token-grid models:** below zero in eight of nine cells. THOR at 100 % ties.
-- **Two-head workflow (last column):** the parcel head also beats that workflow's crop vote at 100 and 20 %, for TESSERA (+0.04, +0.03) and the raw bands against PRUE from ImageNet (+0.02, +0.01). At 5 % they tie: TESSERA +0.007, the raw bands −0.013, AlphaEarth 0.000.
+- **Two-head workflow (last column, same 34,610 parcels and 20 classes):** TESSERA's parcel head beats that workflow's crop vote at 100 and 20 % (+0.04, +0.03) and ties it at 5 % (+0.007). The raw bands tie PRUE from ImageNet at 100 and 20 % (+0.017, +0.011) and trail it by 0.013 at 5 %. AlphaEarth gains 0.03 at 100 and 20 % and ties at 5 % (0.000).
 
 ### By parcel size
 
@@ -138,7 +138,7 @@ Checkpoint epochs over seeds 0/1/2, and the best validation Macro-F1 any epoch r
 
 **1. Classifying each parcel once is a stronger crop reading than voting over a segmentation, for the 10 m embeddings
 and the raw bands.**
-- **The gain holds across arms and K, and it concentrates where the segmentation route was weakest:** parcels under 1 ha and the small-field classes (potatoes, fresh vegetables, orchards). No vote got a single fresh-vegetable or orchard parcel right.
+- **The gain holds across arms and K, and it concentrates where the segmentation route was weakest:** parcels under 1 ha and the small-field classes (potatoes, fresh vegetables, orchards). No vote got a single fresh-vegetable or orchard parcel right at K = 100 or 5 %.
 - **The 10 m rows are the clean comparison.** TESSERA and AlphaEarth use the same MLP in both routes; what changes is whether the pixels are averaged before the classifier or the decisions after it, and whether the loss counts parcels or pixels.
 - **The parcel loss weighs each parcel equally, as parcel Macro-F1 does.** The pixel loss lets large fields dominate, so the segmentation route learns small-field classes poorly.
 - **Averaging the embedding over a parcel also removes pixel noise and mixed border pixels.** This design cannot tell how much each of the two contributes (Next steps).
