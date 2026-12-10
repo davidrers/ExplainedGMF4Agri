@@ -49,3 +49,15 @@ def test_stage_follows_links(tmp_path):
         assert not f.is_symlink() and f.read_bytes() == (root / "chips" / f"XX_1_2{s}").read_bytes()
     assert (dest / "manifest.json").read_text() == "manifest.json"
     assert run.stage(root, ["XX_1_2"], dest, workers=2) == dest          # a second call finds them in place
+
+
+def test_fingerprint_matches_saved_predictions(tmp_path):
+    import numpy as np
+
+    sets = {21: {"ids": np.array([3, 7, 9]), "ref": np.array([0, 1, 2]), "npix": np.array([10, 4, 6])},
+            24: {"ids": np.array([5]), "ref": np.array([1]), "npix": np.array([8])}}
+    prob = {z: np.full((len(s["ids"]), 3), 1 / 3) for z, s in sets.items()}
+    run.save_predictions(tmp_path / "p.npz", sets, prob, {})
+    fp = run._fingerprints_npz(tmp_path / "p.npz")
+    assert fp == {str(z): run.fingerprint(s["ids"], s["npix"]) for z, s in sets.items()}
+    assert run.fingerprint([3, 7, 9], [10, 4, 6]) != run.fingerprint([3, 7, 9], [10, 4, 5])

@@ -192,6 +192,20 @@ def score_sets(prob: dict, refs: dict, class_names) -> dict:
     return {str(z): score_parcels(np.asarray(p, np.float32), refs[z], class_names) for z, p in prob.items()}
 
 
+def fingerprint(ids: np.ndarray, npix: np.ndarray) -> str:
+    """The test parcels of one zone and their pixels, as a short hash: equal for two fits scored on the same
+    parcels with the same pixels (the paired check), without loading their predictions."""
+    import hashlib
+
+    return hashlib.sha256(np.asarray(ids, np.int64).tobytes() + np.asarray(npix, np.int64).tobytes()).hexdigest()[:16]
+
+
+def _fingerprints_npz(path: Path) -> dict[str, str]:
+    z = np.load(path)
+    return {str(int(v)): fingerprint(z["parcel_id"][z["zone"] == v], z["npix"][z["zone"] == v])
+            for v in np.unique(z["zone"])}
+
+
 def save_predictions(path: Path, sets: dict, prob_last: dict, prob_val: dict) -> None:
     """One table over the test zones: zone, parcel, reference, both rules' probabilities, pixels."""
     zs = list(sets)
@@ -370,9 +384,15 @@ def fit_tessera_cell(arm: dict, exp: dict, L: Layout, pool: str, k: int, d: int,
 def summarise(out_root: Path):
     import pandas as pd
 
-    rows, preds = [], {}
+    rows, prints = [], {}
     for f in sorted(out_root.glob("*/*/k*_draw*/results.json")):
-        r = json.loads(f.read_text())
+        try:                     # another job may be writing a cell; it is read at the next summary
+            r = json.loads(f.read_text())
+            fp = r.get("test_fingerprints") or _fingerprints_npz(f.parent / PRED)
+        except Exception as e:  # noqa: BLE001
+            _say(f"summary: {f.parent.relative_to(out_root)} skipped ({type(e).__name__})")
+            continue
+        prints[(r["arm"], r["pool"], r["k"], r["draw"])] = fp
         for z, m in r["tests"]["last"].items():
             mv = r["tests"].get("val_chosen", {}).get(z, {})
             rows.append({"arm": r["arm"], "pool": r["pool"], "k": r["k"], "draw": r["draw"], "test_zone": int(z),
@@ -382,21 +402,14 @@ def summarise(out_root: Path):
                          "n_train": r["n_parcels"]["train_drawn"], "train_chips": r["chips"]["train"],
                          "steps": r["steps"], "fit_h": round(r["fit_seconds"] / 3600, 3),
                          "git_commit": r["provenance"]["git_commit"]})
-        preds[(r["arm"], r["pool"], r["k"], r["draw"])] = f.parent / PRED
     df = pd.DataFrame(rows)
     if not df.empty:
         # paired check: a zone model and the EU model saw the same parcels with the same pixels in that zone
         ok = []
         for _, r in df.iterrows():
-            a = preds.get((r.arm, str(r.test_zone), r.k, r.draw))
-            b = preds.get((r.arm, "EU", r.k, r.draw))
-            if a is None or b is None:
-                ok.append(None)
-                continue
-            za, zb = np.load(a), np.load(b)
-            sa, sb = za["zone"] == r.test_zone, zb["zone"] == r.test_zone
-            ok.append(bool(np.array_equal(za["parcel_id"][sa], zb["parcel_id"][sb])
-                           and np.array_equal(za["npix"][sa], zb["npix"][sb])))
+            a = prints.get((r.arm, str(r.test_zone), r.k, r.draw), {}).get(str(r.test_zone))
+            b = prints.get((r.arm, "EU", r.k, r.draw), {}).get(str(r.test_zone))
+            ok.append(None if a is None or b is None else a == b)
         df["paired_ok"] = ok
         df = df.sort_values(["arm", "test_zone", "k", "draw", "pool"])
     out_root.mkdir(parents=True, exist_ok=True)
@@ -529,8 +542,11 @@ def run(args) -> None:
                                 "scored": "last state; the validation-chosen state as the check"},
                    "arm_config": {k_: v for k_, v in arm.items() if not k_.startswith("_")}, "head": exp["head"],
                    "chip_manifest_sha256": manifest_sha256(chips), **res["rec"], "tests": tests,
+                   "test_fingerprints": {str(z): fingerprint(s["ids"], s["npix"]) for z, s in res["sets"].items()},
                    "provenance": prov | {"arm_file": repo_relative(Path(arm["_file"]))}}
-            (cell / "results.json").write_text(json.dumps(rec, indent=1, default=str))
+            tmp = cell / "results.json.part"
+            tmp.write_text(json.dumps(rec, indent=1, default=str))
+            tmp.replace(cell / "results.json")
             homes = ", ".join(f"z{z} {m['macro_f1']:.3f}" for z, m in tests["last"].items())
             _say(f"{arm_name} {p} {tag(k, d)}: parcel Macro-F1 (last) {homes}")
             gc.collect()
