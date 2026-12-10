@@ -1,0 +1,51 @@
+"""The runner's job entries and its staging of chips to the scratch."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+REPO = next(p for p in HERE.parents if (p / "pyproject.toml").exists())
+sys.path[:0] = [str(HERE), str(REPO / "src")]
+
+import run  # noqa: E402
+
+EXP = {"arms": ["a", "b"], "pools": ["11", "21", "EU"]}
+
+
+def test_job_entries():
+    assert run.parse_jobs(EXP, None) == [("a", ["11", "21", "EU"]), ("b", ["11", "21", "EU"])]
+    assert run.parse_jobs(EXP, ["a@21+11", "b@EU", "b"]) == [("a", ["21", "11"]), ("b", ["EU"]),
+                                                            ("b", ["11", "21", "EU"])]
+    assert run.parse_jobs(EXP, ["a@21,11"]) == [("a", ["21", "11"])]
+    with pytest.raises(SystemExit):
+        run.parse_jobs(EXP, ["a@24"])
+    with pytest.raises(SystemExit):
+        run.parse_jobs(EXP, ["c@21"])
+
+
+def test_stage_follows_links(tmp_path):
+    parent = tmp_path / "XX_2021_transfer" / "chips"
+    parent.mkdir(parents=True)
+    root = tmp_path / "set"
+    (root / "chips").mkdir(parents=True)
+    for f in ("manifest.json", "s1_rtc.json", "chip_parcels.parquet"):
+        (root / f).write_text(f)
+    for cid in ("XX_1_1", "XX_1_2"):
+        for s in ("_merged.tif", "_s1rtc.tif"):
+            (parent / f"{cid}{s}").write_bytes(f"{cid}{s}".encode())
+            os.symlink(os.path.relpath(parent / f"{cid}{s}", root / "chips"), root / "chips" / f"{cid}{s}")
+        for s in (".mask.tif", ".parcels.tif"):
+            (root / "chips" / f"{cid}{s}").write_bytes(f"own {cid}{s}".encode())
+    dest = run.stage(root, ["XX_1_2"], tmp_path / "scratch" / "set", workers=2)
+    got = sorted(p.name for p in (dest / "chips").iterdir())
+    assert got == sorted(f"XX_1_2{s}" for s in run.STAGED)
+    for s in run.STAGED:
+        f = dest / "chips" / f"XX_1_2{s}"
+        assert not f.is_symlink() and f.read_bytes() == (root / "chips" / f"XX_1_2{s}").read_bytes()
+    assert (dest / "manifest.json").read_text() == "manifest.json"
+    assert run.stage(root, ["XX_1_2"], dest, workers=2) == dest          # a second call finds them in place

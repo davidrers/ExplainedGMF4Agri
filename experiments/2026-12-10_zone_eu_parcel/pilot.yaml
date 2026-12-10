@@ -1,0 +1,13 @@
+# The pilot of the first paper runs on EU_2021_zones9_mini: every arm, two zone models and the EU model, k = 10, one
+# draw, a short schedule. It checks the paths (encoding, the fit, the validation check, the EU model's test on every
+# zone, the paired check) and measures the rate; its scores mean nothing.
+name: 2026-12-10_zone_eu_parcel_pilot
+workflow: zone_eu_parcel
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, tessera_v2_medium, unet_r18_scratch_s2s1]
+pools: ["21", "24", "EU"]
+budgets_k: [10]
+draws: [0]
+updates: 400
+val_every: 200
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}

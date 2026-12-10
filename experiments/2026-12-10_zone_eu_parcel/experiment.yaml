@@ -1,0 +1,15 @@
+# The first paper runs (docs/phase1/paper/transfer_plan.md, decisions 13, 14, 18 and 19; user, 10 December 2026):
+# a model per GAEZ zone and one EU model, each at k parcels per species drawn by draw.py (spread evenly over its pool,
+# nested over k, three draws), with the decoder + parcel classification network of
+# experiments/2026-12-10_parcel_head_on_decoder (TESSERA v2: the parcel-mean MLP of 2026-12-09). A zone model is
+# tested on its own zone, the EU model on every zone. Arms are the crop-only arms of configs/arms/, unchanged.
+name: 2026-12-10_zone_eu_parcel
+workflow: zone_eu_parcel
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, tessera_v2_medium, unet_r18_scratch_s2s1]
+pools: ["11", "12", "13", "14", "15", "17", "20", "21", "24", "EU"]
+budgets_k: [10, 50, 250]       # parcels per species (decision 2)
+draws: [0, 1, 2]               # nested draws; draw d also seeds the fit
+updates: 10000                 # optimiser steps of every fit, whatever the budget (decision 14)
+val_every: 2000                # the validation check: the state of lowest validation loss is scored beside the last
+head: {hidden: [512, 256], dropout: 0.2}            # the parcel MLP of 12-09 / 12-10
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}   # 12-09's optimiser for the TESSERA v2 MLP

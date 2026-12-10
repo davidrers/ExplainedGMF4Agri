@@ -1,0 +1,105 @@
+# First paper runs: zone models and the EU model, decoder + parcel classification network, 10 December 2026
+
+Nothing in the main workflow (`src/`, `configs/`, `scripts/`, `tests/`) is edited for it.
+
+**Question.** At a fixed budget of k parcels per species, does a model trained on labels from its own GAEZ zone
+classify that zone's parcels better than a model trained on labels spread over all of Europe? And how do the frozen
+GFMs and the U-Net from scratch compare on both? This is Q4 of `docs/phase1/paper/transfer_plan.md` (decisions 13, 16,
+18, 19, user 10 December 2026). The zone models' tests on each other's zones (Q2) wait for the analysis of these runs.
+
+**The models.**
+
+| Model | Pool its k parcels per species are drawn from | Tested on |
+|---|---|---|
+| Zone Z, for each of the 9 zones 11, 12, 13, 14, 15, 17, 20, 21, 24 | the trainable parcels of zone Z | zone Z's test set |
+| EU | the trainable parcels of all 9 zones, ignoring zones and countries | each zone's test set |
+
+- **Budgets:** k = 10, 50 and 250 parcels per species (decision 2), with 3 draws.
+- **Arms:** TerraMind v1 large (S2 + S1), THOR v1 large (S2 + S1), Prithvi-EO-2.0 600M TL, TESSERA v2 Medium and the
+  U-Net from scratch: the crop-only arms of `configs/arms/`, unchanged. AlphaEarth is left out because its tiles are
+  not downloaded outside Estonia.
+- **Size:** 10 pools × 3 budgets × 3 draws × 5 arms = **450 fits**.
+
+**The draw** (`draw.py`, decision 18):
+- **Stratified by species:** each of the 9 species is drawn on its own with the same k. A species with fewer parcels
+  than k in the pool takes all it has.
+- **Spread evenly:** a parcel is placed in the block (4 × 4 chips) of the chip holding most of its pixels. The blocks
+  holding the species are laid along a Hilbert curve (one of eight orientations, drawn at random) and visited at the
+  points of a mixed-radix (2, 5, 5, …) van der Corput sequence from a random start. The first 10, 50 and 250 visits
+  are therefore each an evenly spaced systematic sample along the curve, spread over the whole pool, and each block
+  has the same chance to come early.
+- **One parcel per block at a time:** a block gives a second parcel only once every block holding the species has
+  given one.
+- **Nested and shared:** budget k takes the first k parcels of the order. There are three draws from three random
+  starts, and every model trains on the same parcels.
+- **Tests** (`test_draw.py`): the curve and the sequence, nesting, one parcel per block per round, equal chance per
+  block over 3,000 seeds, and spread above 1.3 times a random pick.
+
+**The network** (decision 14): the decoder + parcel classification network of
+`experiments/2026-12-10_parcel_head_on_decoder`.
+- **Token-grid arms:** the crop-only neck and 12.9 M UNet decoder on the cached frozen features, in all eight D4
+  variants for training.
+- **U-Net:** its own encoder and decoder, trained from scratch.
+- **Pooling and head, for both:** the decoder's features stretched to 10 m and averaged over each parcel, the parcel
+  MLP (512, 256), and one loss term per parcel. `parcel_task.py` is 12-10's file; the only change is that the training
+  loaders keep their workers between epochs.
+- **TESSERA v2:** it has no spatial decoder in its pipeline, so its version is 12-09's parcel-mean MLP on the frozen
+  embedding (`tessera_head.py`). Each chip is encoded once and pooled per parcel into `<arm>/features/`; the MLP takes
+  batches of 32 parcels.
+
+**The schedule** (decision 14):
+- **Training:** 10,000 optimiser steps for every fit, whatever the budget; the token-grid arms and the U-Net use
+  batches of 4 chips.
+- **Scoring:** no validation label enters a fit, and the last state is scored.
+- **The validation check:** every 2,000 steps the pool's validation parcels are scored. The state of lowest validation
+  loss is scored beside the last one as the check, then its checkpoint is deleted.
+
+**Scoring.**
+- **Metrics:** parcel Macro-F1 (primary) and parcel overall accuracy. There is no pixel score, since each parcel gets
+  one prediction.
+- **One parcel set per zone:** a zone's test parcels are pooled over that zone's test chips only, so zone Z's model
+  and the EU model are scored on the same parcels with the same pixels (`summary.csv`'s `paired_ok` checks it).
+- **Supported species:** the headline score is computed in `report.py` over the species each zone supports (decision
+  11; zone 11 without rapeseed).
+
+**The chip set** (`build_chipset.py`, hub only): `data/eurocrops_chips/EU_2021_zones9/`, every exported chip of the 9
+zones in 19 countries.
+- **Chips:** 64,972 in all, 41,286 training, 4,394 validation and 19,292 test.
+- **What each chip holds:** links to the `<CC>_2021_transfer` composites, masks on the 9 species, parcel ids made
+  unique across countries, and one split.
+- **Zones:** a chip's zone is its cell's climatic class (decision 3).
+- **Roles:** a block's role is that of the draw. It is a test block where the export marks it as test, a training
+  block where any sample drew it for training (313 blocks are validation blocks in one sample and training blocks in
+  another; decision 6), and a validation block otherwise.
+- **Buffer:** 1,600 m around every test and validation block.
+- **Pilot:** `EU_2021_zones9_mini`, two training blocks, one validation block and one test block per zone.
+
+**How to run.**
+
+    poetry run python experiments/2026-12-10_zone_eu_parcel/build_chipset.py [--mini]          # hub, once
+    poetry run python experiments/2026-12-10_zone_eu_parcel/draw.py --chips data/eurocrops_chips/EU_2021_zones9
+    poetry run pytest -q experiments/2026-12-10_zone_eu_parcel/
+    poetry run python experiments/2026-12-10_zone_eu_parcel/run.py \
+        -e experiments/2026-12-10_zone_eu_parcel/pilot.yaml --chips data/eurocrops_chips/EU_2021_zones9_mini
+    bash scripts/cluster/submit.sh experiments/2026-12-10_zone_eu_parcel/experiment.yaml EU_2021_zones9 \
+        terramind_v1_large_s2s1@EU terramind_v1_large_s2s1@21+24 ...     # one job per arm and group of pools
+    poetry run python experiments/2026-12-10_zone_eu_parcel/run.py \
+        -e experiments/2026-12-10_zone_eu_parcel/experiment.yaml --chips data/eurocrops_chips/EU_2021_zones9 --summarise
+
+- **Jobs:** a job is an arm and a list of pools (`<arm>@<pool>[+<pool>]`; `+`, since `sbatch --export` splits on commas). It encodes its own chips into the node's
+  scratch: the training chips of its fits in eight variants, and the validation and test chips once. TESSERA runs as
+  one job over all pools.
+- **Draws on the cluster:** `draws.parquet` sits in the chip set's split folder, so the chip set is pushed to the
+  cluster after `draw.py` has run.
+
+**Results.** `results/2026-12-10_zone_eu_parcel/EU_2021_zones9/<arm>/<pool>/k<k>_draw<d>/` holds:
+- `results.json`: drawn parcels and hectares per species, the history, both rules' scores per test zone, and
+  provenance with the draws' SHA-256;
+- `predictions.npz`: zone, parcel, reference, both rules' probabilities, pixels;
+- `last_state.pt`: the last trainable state in float16, kept so that later tests on other zones need no refit.
+
+`summary.csv` has one row per fit and test zone.
+
+**Report.** `report.py` writes `figures/` once the results are in, and `REPORT.md` is written from them.
+
+**Outcome.** Pending.
