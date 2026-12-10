@@ -20,7 +20,10 @@ with the per-parcel confidence and uncertainty of `experiments/2026-12-03_parcel
 misclassified fields are explained here with the source experiments' modules imported unchanged (same blocks,
 methods, score, mean field and embedding statistics); the one difference is that IG is computed for two targets, the
 true species (as before) and the top rival species, which for a misclassified field is the prediction. A pilot
-re-explains the first chip of each source sample and asserts that every stored array equals the source run's.
+re-explains the first chip of each source sample and asserts that every stored array equals the source run's. The
+baseline's IG function takes its first target only, so its IG of the predicted species comes from a second pass
+(`ig_rival_unet.py`, the function unchanged with that one target); the source runs used one target and are not
+affected.
 
 **Measures.** Agreement with the AUC map as before (top block a main cue; own map minus other maps). Noise: the
 methods' agreement on the same field (occlusion, SHAP and IG on the windows; occlusion and SHAP on the band groups),
@@ -28,15 +31,29 @@ the agreement between fields of a species in the same subset, and the total evid
 and properties for all correct, ideal and misclassified fields side by side (no single-month panel), every line
 scaled by the same model and method on all correct fields.
 
-**How to run** (hub GPU, about 1.8 h for the baseline and 5.5 h for TESSERA):
+**How to run** (hub GPU: 1.3 h for the baseline, 3.6 h for TESSERA, 16 min for the baseline's second IG pass):
 
     poetry run python experiments/2026-12-10_xai_confidence/sample_wrong.py
     setsid nohup bash experiments/2026-12-10_xai_confidence/run_hub.sh > results/2026-12-10_xai_confidence/EE_2021_rev/logs/run.log 2>&1 &
-    poetry run python experiments/2026-12-10_xai_confidence/report.py
+    setsid nohup bash experiments/2026-12-10_xai_confidence/run_rival.sh >> results/2026-12-10_xai_confidence/EE_2021_rev/logs/run.log 2>&1 &   # after run_hub.sh
+    CUDA_VISIBLE_DEVICES="" poetry run python experiments/2026-12-10_xai_confidence/report.py
 
-**Results.** `results/2026-12-10_xai_confidence/EE_2021_rev/{tessera,unet}/{pilot,explain,rival}/`.
+**Results.** `results/2026-12-10_xai_confidence/EE_2021_rev/{tessera,unet}/{pilot,explain,rival}/` and
+`unet/ig_rival/`.
 
 **Report.** `report.py` writes `REPORT_EE.md` (per species and the tables) and `figures/`; `REPORT.md` holds the
 answer and the analysis.
 
-**Outcome.** Pending.
+**Outcome** ([REPORT.md](REPORT.md), 10 December 2026).
+- **Confident, certain, correct fields** do not give explanations closer to the AUC map, nor less noisy ones. Ideal
+  against the rest within each species: top window a main cue 40 % vs 38 % (TESSERA) and 55 % vs 47 % (baseline);
+  methods' agreement −0.015 and +0.002, all intervals spanning 0. Only the fields of a species resemble each other
+  more.
+- **Misclassified fields** are noisier and further from the AUC map in the raw numbers (methods 0.72 vs 0.78 and
+  0.77 vs 0.85; hits 18 % and 30 % against 39 % and 50 %). The noise is explained by their near-zero evidence for
+  the true crop: at the same species and evidence the methods agree as well as on correct fields (+0.02, +0.00).
+  About 0.10 fewer hits on the AUC map remain.
+- **The wrong decision** rests on the windows of the true crop's map: the evidence for the predicted crop follows the
+  true crop's map more than its own (+0.14 TESSERA, +0.07 baseline).
+- **Fault fixed:** the baseline's IG of a second target repeated the first; recomputed. The source runs are
+  unaffected.

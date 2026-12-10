@@ -304,7 +304,7 @@ def main() -> None:
             G[(m, sub)] = (X[m], IDX[m][sel])
 
     # ---- misclassified fields (this run), explanation of the true species and of the predicted one
-    W, XW, XR, RV, wrong_info = {}, {}, {}, {}, {}
+    W, XW, XR, RV, PAIR, wrong_info = {}, {}, {}, {}, {}, {}
     for m in "TU":
         dw, xw = load_from(MOD[m], OUT / SUB[m])
         if dw is None:
@@ -332,6 +332,18 @@ def main() -> None:
         # the decision: explanation of the predicted species against its own map, for predicted species with a map
         has = np.array([p in maps for p in pred])
         RV[m] = field_rows(xr, idx[has], pred[has], None)
+        # which map each explanation follows: the true species' or the predicted species'
+        prow = []
+        for i, t, p_ in zip(idx[has], dw.species.to_numpy()[idx[has]], pred[has]):
+            r = {"true": t, "pred": p_}
+            for lv in LV:
+                for en, Xe in (("true", xw), ("pred", xr)):
+                    x = Xe[lv]["Consensus"][i]
+                    r[f"{lv}_{en}_on_true"] = CT.agree(x, maps[t][lv])[1]
+                    r[f"{lv}_{en}_on_pred"] = CT.agree(x, maps[p_][lv])[1]
+                r[f"{lv}_maps"] = CT.spearman(maps[t][lv], maps[p_][lv])
+            prow.append(r)
+        PAIR[m] = pd.DataFrame(prow)
         W[m], XW[m], XR[m] = dw, xw, xr
 
     have_wrong = all(len(R[(m, "wrong")]) for m in "TU")
@@ -668,6 +680,21 @@ def main() -> None:
                              "methods agree, windows": ci(r.meth_window), "total evidence": ci(r.total)})
         return pd.DataFrame(rows)
 
+    def pair_table():
+        rows = []
+        for m in "TU":
+            if m not in PAIR:
+                continue
+            q = PAIR[m]
+            for lv in LV:
+                for en, lab in (("true", "evidence for the true species"), ("pred", "evidence for the predicted species")):
+                    rows.append({"model": MLAB[m], "blocks": UF.PLURAL[lv], "explanation": lab, "fields": len(q),
+                                 "Spearman with the true species' map": ci(q[f"{lv}_{en}_on_true"]),
+                                 "with the predicted species' map": ci(q[f"{lv}_{en}_on_pred"]),
+                                 "true − predicted map": ci(q[f"{lv}_{en}_on_true"] - q[f"{lv}_{en}_on_pred"]),
+                                 "the two maps with each other": ci(q[f"{lv}_maps"])})
+        return pd.DataFrame(rows)
+
     POOL = pooled_table(SUBS)
     NOISE = noise_table(SUBS)
     CON = pd.concat([contrast_table("ideal", "rest"), contrast_table("all", "wrong"), contrast_table("wrong_conf", "wrong_unc"),
@@ -677,6 +704,7 @@ def main() -> None:
     SIZES = sizes_table()
     VERD = verdict_table()
     RIV = rival_table()
+    PAIRT = pair_table()
 
     # ---- summary figure: pooled agreement and noise by subset
     subs_plot = [s_ for s_ in SUBS if all(len(R[(m, s_)]) for m in "TU")]
@@ -814,6 +842,7 @@ def main() -> None:
         "## Noise", md(NOISE), "## Contrasts", md(CON), "## Contrasts at matched species and evidence", md(MATCH), "## Dependence on confidence and uncertainty (within species)", md(DEP),
         "## Per species, TESSERA", md(species_table("T")), "## Per species, baseline", md(species_table("U")),
         "## Verdicts (secondary; n beside each)", md(VERD), "## Misclassified fields: the decision", md(RIV) if len(RIV) else "",
+        "## Misclassified fields: which map each explanation follows", md(PAIRT) if len(PAIRT) else "",
         "## Misclassified fields: counts", info]))
     n_all = len(R[("T", "all")])
     lines = ["# XAI in Estonia against confidence and uncertainty: all correct, ideal and misclassified fields", "",
@@ -845,7 +874,9 @@ def main() -> None:
     if len(RIV):
         lines += ["## Misclassified fields: what the decision rests on", "",
                   "The explanation of the species the model predicted, against that species' AUC map, beside the explanation "
-                  "of the true species on the same fields and of correct fields:", "", md(RIV), ""]
+                  "of the true species on the same fields and of correct fields:", "", md(RIV), "",
+                  "Which map each explanation follows (per field, Spearman of the consensus ranking with the AUC map of the "
+                  "true and of the predicted species; last column: how alike the two maps are):", "", md(PAIRT), ""]
     for s, stem, txt in sections:
         lines += [f"## {s.capitalize()}", "", f"![{s}](figures/species/{stem}.png)", "", txt, ""]
     lines += ["## Tables per species", "", "**Subset sizes**", "", md(SIZES), "", "**TESSERA**", "", md(species_table("T")), "",
@@ -859,6 +890,7 @@ def main() -> None:
     print(md(MATCH))
     if len(RIV):
         print(md(RIV))
+        print(md(PAIRT))
     print(info)
 
 
