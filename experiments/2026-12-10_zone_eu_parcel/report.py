@@ -55,6 +55,9 @@ def supported(chips: Path, split_dir: Path, names: list[str]) -> dict[int, list[
         g = major.groupby("class_index").agg(n=("parcel_id", "nunique"),
                                              blocks=("bx", lambda s: len(set(zip(s, major.loc[s.index, "by"])))))
         out[int(z)] = sorted(int(c) for c, r in g.iterrows() if r.n >= MIN_PARCELS and r.blocks >= MIN_BLOCKS)
+        if not out[int(z)]:      # only on a pilot chip set, with one test block per zone
+            out[int(z)] = sorted(int(c) for c in g.index)
+            print(f"warning: zone {z} supports no species; scored over the {len(out[int(z)])} it holds")
     return out
 
 
@@ -132,8 +135,10 @@ def figures(df: pd.DataFrame, out: Path, names: list[str]) -> None:
                                 label=f"{lab} {'zone' if d is home else 'EU'}")
                         ax.fill_between(m.index, lo.values, hi.values, color=col, alpha=0.08)
             ax.set_xscale("log")
+            ax.set_xlim(min(ks) / 1.5, max(ks) * 1.5)
             ax.set_xticks(ks)
             ax.set_xticklabels(ks)
+            ax.minorticks_off()
             ax.set_title(f"zone {z}")
             ax.grid(alpha=0.3)
         for ax in axes.flat[len(zones):]:
