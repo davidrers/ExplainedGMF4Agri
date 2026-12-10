@@ -1,0 +1,22 @@
+# Explanations against confidence and uncertainty, Estonia 2021: the two-head TESSERA and PRUE baseline cells
+# (K = 100 %) of the XAI runs. Correct fields come from the explanations already computed; misclassified fields are
+# explained here with the same chains, blocks, methods and reference. Not a K-shot spec: run_hub.sh runs the steps.
+name: 2026-12-10_xai_confidence
+
+sample:
+  quota: 40          # misclassified test fields per species and model (as the correct sample: 40 per species)
+  per_chip: 3        # at most this many per species and chip
+  min_interior: 20   # interior pixels, as the correct sample
+
+methods:             # as experiments/2026-11-26_xai_tessera_blocks and 2026-12-03_xai_unet_baseline
+  shap_permutations: 16
+  ig_steps: 32       # IG for the field's true species (as before) and its top rival species (here, the prediction)
+  net_batch: 8
+  ig_batch: 2
+
+subsets:
+  # A (primary): per model and species, among the fields both models predict correctly
+  ideal: "confidence >= species median, aleatoric <= species median, epistemic <= species median, class correct"
+  # B (side table): fixed thresholds
+  fixed_confidence: 0.9          # temperature-scaled parcel confidence
+  fixed_uncertainty: "median over all correctly predicted test parcels of the model (aleatoric and epistemic)"
