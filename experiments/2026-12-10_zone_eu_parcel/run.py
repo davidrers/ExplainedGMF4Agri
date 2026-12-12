@@ -59,6 +59,19 @@ from gfm4agri.pipeline.config import (CONFIGS, arm_dirs, encode_batch_size, load
                                       load_machine, repo_relative, resolve_split)
 
 ROUTES = ("cache", "end_to_end", "raster")
+ATTEMPTS = 3
+#: DataLoader failures that come from outside the fit: on the cluster a job's end clears the node's /dev/shm, which
+#: holds the batches the other jobs' loader workers hand over (four jobs of the first grid failed so, 11-12 Dec 2026)
+TRANSIENT = ("shared memory file", "DataLoader worker", "unexpectedly")
+
+
+def transient(e: BaseException) -> bool:
+    """Whether ``e`` (or an exception it was raised from) is a loader failure worth a fresh attempt at the fit."""
+    while e is not None:
+        if isinstance(e, RuntimeError) and any(s in str(e) for s in TRANSIENT):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
 STAGED = ("_merged.tif", "_s1rtc.tif", ".mask.tif", ".parcels.tif")
 
 
@@ -466,9 +479,11 @@ def run(args) -> None:
         done = lambda p, k, d: all((out_root / arm_name / p / tag(k, d) / f).exists()  # noqa: E731
                                    for f in ("results.json", PRED))
         todo = [f for f in fits if not done(*f)]
-        train_union = sorted({c for p, k, d in fits for c in L.train_chips(dr.drawn(L.draws, p, k, d))})
-        val_union = sorted({c for p in pools for c in L.val_chips(p)})
-        test_union = sorted({c for p in pools for cs in L.test_sets(p).values() for c in cs})
+        # a job encodes and copies only what its unfinished fits read
+        left = sorted({p for p, _, _ in todo})
+        train_union = sorted({c for p, k, d in todo for c in L.train_chips(dr.drawn(L.draws, p, k, d))})
+        val_union = sorted({c for p in left for c in L.val_chips(p)})
+        test_union = sorted({c for p in left for cs in L.test_sets(p).values() for c in cs})
         need = ""
         if arm["route"] == "cache":
             gb = CACHE_GB_PER_CHIP.get(backbone, 0.02) * (8 * len(train_union) + len(val_union) + len(test_union))
@@ -521,13 +536,26 @@ def run(args) -> None:
                 shutil.rmtree(cell)          # a refit starts from an empty cell
             cell.mkdir(parents=True)
             _say(f"{arm_name} {p} {tag(k, d)}: fit")
-            if arm["route"] == "raster":
-                res = fit_tessera_cell(arm, exp, L, p, k, d, pieces, out=cell)
-                rule = "parcel-mean MLP on the frozen TESSERA v2 embedding (12-09)"
-            else:
-                res = fit_decoder_cell(arm, exp, L, p, k, d, root=root, cache_dir=cache_dir, scratch=scratch,
-                                       out=cell, num_workers=int(mach["num_workers"]))
-                rule = "crop-only decoder + parcel pooling + parcel MLP (12-10)"
+            for attempt in range(1, ATTEMPTS + 1):
+                try:
+                    if arm["route"] == "raster":
+                        res = fit_tessera_cell(arm, exp, L, p, k, d, pieces, out=cell)
+                        rule = "parcel-mean MLP on the frozen TESSERA v2 embedding (12-09)"
+                    else:
+                        res = fit_decoder_cell(arm, exp, L, p, k, d, root=root, cache_dir=cache_dir,
+                                               scratch=scratch, out=cell, num_workers=int(mach["num_workers"]))
+                        rule = "crop-only decoder + parcel pooling + parcel MLP (12-10)"
+                    break
+                except RuntimeError as e:
+                    if attempt == ATTEMPTS or not transient(e):
+                        raise
+                    _say(f"{arm_name} {p} {tag(k, d)}: attempt {attempt} failed in a data loader "
+                         f"({str(e).splitlines()[0][:120]}); the fit starts again")
+                    shutil.rmtree(cell, ignore_errors=True)
+                    cell.mkdir(parents=True)
+                    gc.collect()
+                    if "torch" in sys.modules:
+                        sys.modules["torch"].cuda.empty_cache()
             refs = {z: s["ref"] for z, s in res["sets"].items()}
             tests = {"last": score_sets(res["prob_last"], refs, L.class_names),
                      "val_chosen": score_sets(res["prob_val"], refs, L.class_names) if res["prob_val"] else {}}

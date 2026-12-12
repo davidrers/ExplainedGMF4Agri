@@ -61,3 +61,18 @@ def test_fingerprint_matches_saved_predictions(tmp_path):
     fp = run._fingerprints_npz(tmp_path / "p.npz")
     assert fp == {str(z): run.fingerprint(s["ids"], s["npix"]) for z, s in sets.items()}
     assert run.fingerprint([3, 7, 9], [10, 4, 6]) != run.fingerprint([3, 7, 9], [10, 4, 5])
+
+
+def test_transient_loader_failures():
+    shm = RuntimeError("could not unlink the shared memory file /torch_1_2_3 : No such file or directory (2)")
+    worker = RuntimeError("DataLoader worker (pid(s) 736774) exited unexpectedly")
+    assert run.transient(shm) and run.transient(worker)
+    try:
+        try:
+            raise shm
+        except RuntimeError as inner:
+            raise ValueError("wrapped") from inner
+    except ValueError as outer:
+        assert run.transient(outer)
+    assert not run.transient(RuntimeError("CUDA out of memory"))
+    assert not run.transient(ValueError("a parcel carries two classes"))
