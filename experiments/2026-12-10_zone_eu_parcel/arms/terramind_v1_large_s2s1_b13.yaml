@@ -1,0 +1,18 @@
+# The diagnostic of 12 December 2026 (diag_batch.yaml): the core TerraMind arm with 13 chips per update instead of 4.
+# The EU pool holds 0.93 drawn parcels per training chip at k = 250, so an update sees about 12 labelled parcels, as
+# zone 13's updates do with 4 chips; everything else as configs/arms/terramind_v1_large_s2s1.yaml.
+route: cache
+data:
+  normalisation: backbone
+  batch_size: 13               # chips per update (the cached route takes batch_size x accumulate_grad_batches)
+  augment: true
+model:
+  backbone: terramind_v1_large_s2s1
+  lr: 1.0e-4
+  weight_decay: 0.05
+  head_dropout: 0.1
+  loss: ce
+trainer:
+  precision: 16-mixed
+  log_every_n_steps: 10
+  accumulate_grad_batches: 1

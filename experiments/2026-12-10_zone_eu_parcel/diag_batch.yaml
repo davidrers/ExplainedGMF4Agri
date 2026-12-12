@@ -1,0 +1,16 @@
+# A diagnostic of the first grid (12 December 2026). At k = 50 and 250 the token-grid EU models end at a training loss
+# near chance (TerraMind 2.11 / 2.12 against ln 9 = 2.20) while zone models fit, and an update of 4 chips sees about
+# 4 labelled parcels in the EU pool (0.93 drawn parcels per chip) against up to 12 in zone 13. This fit keeps the
+# pool, k, draw and the 10,000 updates of the grid and gives each update about 12 labelled parcels (13 chips): if its
+# training loss falls to zone levels, the gap is the schedule; if it stays near chance, the network cannot fit the
+# pan-European pool in this budget.
+name: 2026-12-10_zone_eu_parcel_diag
+workflow: zone_eu_parcel
+arms: [terramind_v1_large_s2s1_b13]
+pools: ["EU"]
+budgets_k: [250]
+draws: [0]
+updates: 10000
+val_every: 2000
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}
