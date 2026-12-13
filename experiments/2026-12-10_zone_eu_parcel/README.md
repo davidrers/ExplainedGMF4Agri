@@ -112,4 +112,26 @@ zones in 19 countries.
 
 **Report.** `report.py` writes `figures/` once the results are in, and `REPORT.md` is written from them.
 
-**Outcome.** Pending.
+**Convergence check, 13 December 2026.** Under the agreed schedule (10,000 updates of 4 chips) the token-grid arms
+and the U-Net do not fit the EU pool at k = 50 and 250: TerraMind's final training loss is 2.11 and 2.12 there
+(chance ln 9 = 2.20), against 1.41 and 1.24 for the zone models on average. The spread draw rarely puts two drawn
+parcels in one chip (0.86 to 1.07 per training chip in every EU cell), so an update of 4 chips sees about 4
+labelled parcels in the EU pool and up to 12 in the densest zone pool (zone 13 at k = 250, 3.0 per chip).
+`diag_batch.yaml` (arm `arms/terramind_v1_large_s2s1_b13.yaml`) refits TerraMind's EU model at k = 250, draw 0,
+with the same 10,000 updates but 13 chips per update, about 12 parcels (job 890452, fit 0.61 h,
+`results/2026-12-10_zone_eu_parcel_diag/`):
+
+| Parcel Macro-F1, last state, k = 250, draw 0 | z11 | z12 | z13 | z14 | z15 | z17 | z20 | z21 | z24 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Zone model, 4 chips | 0.220 | 0.227 | 0.341 | 0.211 | 0.310 | 0.434 | 0.376 | 0.147 | 0.127 | 0.266 |
+| EU model, 4 chips | 0.045 | 0.111 | 0.070 | 0.069 | 0.108 | 0.124 | 0.162 | 0.134 | 0.077 | 0.100 |
+| EU model, 13 chips | 0.151 | 0.254 | 0.303 | 0.240 | 0.314 | 0.359 | 0.405 | 0.358 | 0.207 | 0.288 |
+
+Its training loss falls to 0.14 (quarter means 2.31, 1.19, 0.41, 0.21, 0.10), while its validation loss rises from
+1.79 at step 2,000 to 2.66 at the end, at a validation Macro-F1 of 0.30 to 0.34. The EU-minus-zone gap of the grid
+at k of 50 and more is therefore mostly a schedule artefact: it measures which fits trained, not where the labels
+came from. Zone 21's own model (0.147) is unconverged too, so a fair comparison needs the same number of labelled
+parcels per update in every fit. TESSERA's head (32 parcels per update) converges in every cell and is not affected.
+
+**Outcome.** Pending: the grid under the agreed schedule is kept as the record; the decision on a rerun of the
+token-grid arms and the U-Net with equal parcels per update is open.
