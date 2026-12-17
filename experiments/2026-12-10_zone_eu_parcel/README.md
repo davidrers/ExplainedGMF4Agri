@@ -133,5 +133,12 @@ at k of 50 and more is therefore mostly a schedule artefact: it measures which f
 came from. Zone 21's own model (0.147) is unconverged too, so a fair comparison needs the same number of labelled
 parcels per update in every fit. TESSERA's head (32 parcels per update) converges in every cell and is not affected.
 
-**Outcome.** Pending: the grid under the agreed schedule is kept as the record; the decision on a rerun of the
-token-grid arms and the U-Net with equal parcels per update is open.
+**Outcome, TESSERA and the U-Net** ([REPORT.md](REPORT.md), 17 December 2026). At the same k parcels per species,
+TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
+250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country
+(13 Spain, 17 Bulgaria: about −0.11), small in zone 21 (48 % of the sample), and the EU model is ahead in zone 24 at
+k ≤ 50. Grassland and forage legumes lose most, maize gains. At k = 250 the EU model is worth more local labels than it
+holds from the zone in 8 of 9 zones, but far fewer than k. TESSERA beats the U-Net in all 162 cells (+0.13 to +0.21),
+but the U-Net does not converge at k ≥ 50 under this schedule, so its numbers there are a floor. TerraMind, THOR and
+Prithvi are not reported: their EU models did not train (convergence check above). The rerun of the token-grid arms
+and the U-Net with equal parcels per update is still open.

@@ -1,6 +1,7 @@
 """Figures and tables of the first paper runs: each zone's own model against the EU model, per arm and budget.
 
-    poetry run python experiments/2026-12-10_zone_eu_parcel/report.py --chips EU_2021_zones9 [--experiment <name>]
+    poetry run python experiments/2026-12-10_zone_eu_parcel/report.py --chips EU_2021_zones9 [--experiment <name>] \
+        [--arms tessera_v2_medium unet_r18_scratch_s2s1 --out figures_tessera_unet]
 
 Reads every cell's ``predictions.npz`` and scores it again per test zone:
 
@@ -71,9 +72,10 @@ def f1_per_class(ref: np.ndarray, pred: np.ndarray, n: int) -> np.ndarray:
     return f1
 
 
-def score_table(root: Path, sup: dict, names: list[str]) -> pd.DataFrame:
+def score_table(root: Path, sup: dict, names: list[str], arms: list[str] | None = None) -> pd.DataFrame:
     rows = []
-    for f in sorted(root.glob("*/*/k*_draw*/predictions.npz")):
+    files = [f for a in (arms or ["*"]) for f in sorted(root.glob(f"{a}/*/k*_draw*/predictions.npz"))]
+    for f in files:
         r = json.loads((f.parent / "results.json").read_text())
         z = np.load(f)
         for rule, key in RULES.items():
@@ -287,6 +289,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--chips", default="EU_2021_zones9")
     ap.add_argument("--experiment", default="2026-12-10_zone_eu_parcel")
+    ap.add_argument("--arms", nargs="*", help="arm names to score (default: all)")
+    ap.add_argument("--out", help="figures folder name inside the experiment (default: figures)")
     args = ap.parse_args()
     from gfm4agri.pipeline.config import resolve_split
 
@@ -295,10 +299,10 @@ def main() -> None:
     names = [c["name"] for c in json.loads((chips / "manifest.json").read_text())["classes"]]
     sup = supported(chips, split_dir, names)
     root = REPO / "results" / args.experiment / args.chips
-    df = score_table(root, sup, names)
+    df = score_table(root, sup, names, args.arms)
     if df.empty:
         raise SystemExit(f"no predictions under {root}")
-    out = HERE / ("figures" if not args.chips.endswith("_mini") else "figures_mini")
+    out = HERE / (args.out or ("figures" if not args.chips.endswith("_mini") else "figures_mini"))
     out.mkdir(parents=True, exist_ok=True)
     df.to_csv(out / "scores.csv", index=False)
     figures(df, out, names)
