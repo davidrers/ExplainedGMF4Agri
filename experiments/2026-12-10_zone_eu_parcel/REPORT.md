@@ -7,7 +7,8 @@
   what a zone model scores at k = 50 (0.460 both).
 - **Where the EU model loses.** The loss is concentrated in zones that hold little of the EU sample and lie mostly in
   one country. Zones 13 (Spain) and 17 (Bulgaria) lose 0.10 to 0.12 at every k. Zone 21 holds 48 % of the EU sample
-  and loses about 0.01. Zone 24 gains 0.05 to 0.06 at k ≤ 50.
+  and loses about 0.01. Zone 24 gains 0.05 to 0.06 at k ≤ 50, where the EU sample over-represents its grassland and
+  lends it maize and wheat from other zones.
 - **The EU model's worth in local labels.** At k = 250 the EU model is worth 18 to 211 zone labels per species,
   depending on the zone. In 8 of 9 zones that is more than the 9 to 120 parcels per species it draws from that zone:
   labels from elsewhere add something, but one local label is worth many foreign ones.
@@ -119,7 +120,7 @@ Parentheses mark the U-Net cells that are not converged.
 - **Stable zone models, variable EU model.** The zone models hardly vary between draws (standard deviation 0.001 to
   0.009). The EU model varies ten to twenty times more at k ≥ 50 (0.02 to 0.03), so which European parcels it gets
   matters, as the next sections show.
-- **OA falls more than Macro-F1** (−0.06 to −0.09 for TESSERA). The cause is grassland, section 5.
+- **OA falls more than Macro-F1** (−0.06 to −0.09 for TESSERA). Most of that is grassland, section 5.
 
 ### 3. Where the EU model loses
 
@@ -131,7 +132,21 @@ proportion to the land where each species grows, not an equal share per zone:
 | Zone | 11 | 12 | 13 | 14 | 15 | 17 | 20 | 21 | 24 |
 |---|---|---|---|---|---|---|---|---|---|
 | Share of the EU sample, k = 250 | 4.5 % | 8.5 % | 3.7 % | 5.3 % | 5.6 % | 4.0 % | 11.2 % | 48.1 % | 9.2 % |
-| Parcels per species from the zone, k = 250 | 11 | 21 | 9 | 13 | 14 | 10 | 28 | 120 | 23 |
+| Parcels per species from the zone, k = 250 (mean over species) | 11 | 21 | 9 | 13 | 14 | 10 | 28 | 120 | 23 |
+
+The share differs by species, because each species is spread over its own land:
+
+| Share of the EU sample at k = 250, by species | 11 | 12 | 13 | 14 | 15 | 17 | 20 | 21 | 24 |
+|---|---|---|---|---|---|---|---|---|---|
+| wheat | 5 % | 10 % | 5 % | 6 % | 6 % | 5 % | 11 % | 48 % | 4 % |
+| barley | 5 % | 7 % | 4 % | 7 % | 5 % | 4 % | 9 % | 47 % | 13 % |
+| oats | 6 % | 7 % | 3 % | 6 % | 4 % | 3 % | 9 % | 49 % | 13 % |
+| maize | 4 % | 11 % | 3 % | 4 % | 7 % | 5 % | 15 % | 51 % | 1 % |
+| rapeseed | 1 % | 6 % | 4 % | 2 % | 5 % | 4 % | 16 % | 58 % | 3 % |
+| potatoes | 3 % | 7 % | 2 % | 4 % | 6 % | 3 % | 11 % | 52 % | 12 % |
+| dry pulses | 6 % | 11 % | 4 % | 6 % | 7 % | 4 % | 10 % | 49 % | 3 % |
+| forage legumes | 5 % | 11 % | 5 % | 7 % | 7 % | 5 % | 13 % | 44 % | 3 % |
+| grassland | 5 % | 7 % | 3 % | 4 % | 4 % | 3 % | 7 % | 36 % | 31 % |
 
 | Spearman correlation of EU − zone with the zone's share (9 zones) | k = 10 | k = 50 | k = 250 |
 |---|---|---|---|
@@ -144,10 +159,14 @@ proportion to the land where each species grows, not an equal share per zone:
 - **Share alone does not explain the largest losses.** Zones 13 and 17 lose most at every k, and both lie mostly in
   one country: zone 13 in Spain (99 % of its pool), zone 17 in Bulgaria (84 %). There the zone's climate and its one
   national labelling system coincide, and this design cannot tell them apart.
-- **Zone 24 does better than its 9 % share suggests.** It borders zone 21 (both are mostly Finland and Sweden), which
-  holds 48 % of the EU sample. Its own pool is the hardest of the nine: grassland is 91 % of its test parcels, and
-  maize, dry pulses and forage legumes are rare. Its zone model reaches only 0.20 to 0.32, and the EU model's
-  borrowed zone-21 parcels help it at k ≤ 50.
+- **Zone 24 does better than its 9 % share suggests, for two reasons.** Its own pool is the hardest of the nine:
+  grassland is 91 % of its test parcels, maize, dry pulses and forage legumes are rare, and its zone model reaches
+  only 0.20 to 0.32.
+  - **Over-represented where it is common.** Zone 24 holds 31 % of the EU sample's grassland, over three times its
+    average share of 9 %, and 12 to 13 % of its barley, oats and potatoes. Grassland F1 is +0.13 there at k ≤ 50.
+  - **Real borrowing where it is rare.** It holds 1 % of the EU sample's maize and 4 % of its wheat, yet maize gains
+    +0.23 and +0.35 at k = 10 and 50, and wheat +0.12. That learning comes from other zones, mostly zone 21, its
+    neighbour (both mostly Finland and Sweden).
 
 ### 4. What the EU model is worth in local labels
 
@@ -155,7 +174,9 @@ proportion to the land where each species grows, not an equal share per zone:
 
 k\* is the EU model's score read off the zone model's curve (log-linear between k = 10, 50 and 250): the number of
 local parcels per species that would give a zone model the same score. "Home" is the number of parcels per species
-the EU sample draws from that zone.
+the EU sample draws from that zone: the zone's share times k, averaged over species. Per species it varies (previous
+table). In zone 24 at k = 250 it is about 78 for grassland but 3 for maize, so there k\* overstates what foreign
+labels are worth: part of it is home grassland.
 
 | Zone | k = 50: home / k\* (mean curve) / k\* per draw | k = 250: home / k\* (mean curve) / k\* per draw |
 |---|---|---|
@@ -174,7 +195,8 @@ the EU sample draws from that zone.
   therefore add something beyond the zone's own share.
 - **But they add little.** In zone 13 the EU model holds 9 local and 241 foreign parcels per species and is worth 18
   local ones, so the 241 foreign parcels are worth about 9 local ones. In zone 20, 222 foreign parcels add about 9;
-  in zone 12, about 90. Only in zone 24 do foreign labels come close to local ones.
+  in zone 12, about 90. Only in zone 24 do foreign labels seem to come close to local ones, and even there part of
+  the effect is its over-represented home grassland.
 - **At k = 50, k\* is below 10 in 4 zones.** Ten local parcels per species beat the whole EU model there. 12 of the
   27 pairs cannot be resolved because the zone curve starts at k = 10.
 - **k\* is noisy per draw.** The zone curves are flat (0.06 to 0.14 between k = 10 and 250), so a small
@@ -206,9 +228,19 @@ the EU sample draws from that zone.
 - **Rapeseed** loses at k = 50 in the subtropical zones 13 to 15 (−0.19 to −0.24). A likely reason is that its
   season there differs from that of the northern rapeseed, which dominates the EU sample (zones 20 and 21 hold 74 %
   of its EU parcels).
-- **Grassland drives the OA drop.** Grassland is 33 to 91 % of each zone's test parcels (77.8 % in zone 11, 91.0 % in
-  zone 24, 33.0 % in zone 13). Its F1 drop therefore weighs on OA much more than on Macro-F1, which counts each
-  species once.
+- **Grassland drives most of the OA drop.** Grassland is 33 to 91 % of each zone's test parcels (77.8 % in zone 11,
+  91.0 % in zone 24, 33.0 % in zone 13), so it weighs on OA much more than on Macro-F1, which counts each species
+  once. The check on TESSERA's stored predictions:
+
+  | TESSERA, EU − zone, mean over zones and draws | k = 10 | k = 50 | k = 250 |
+  |---|---|---|---|
+  | OA, all test parcels | −0.060 | −0.089 | −0.066 |
+  | OA, grassland parcels left out | +0.010 | −0.041 | −0.038 |
+  | Grassland recall | −0.144 | −0.157 | −0.118 |
+  | Share of parcels predicted as grassland | −0.067 | −0.070 | −0.052 |
+
+  The EU model calls fewer parcels grassland and misses about 0.12 to 0.16 more of the true grassland. Without
+  grassland the OA gap halves at k ≥ 50 and vanishes at k = 10.
 - **Weak species stay weak in both models.** Oats, potatoes, dry pulses and forage legumes stay below 0.36 F1 even
   for the zone model at k = 250. Most of the remaining error lies there, whatever the scope.
 
@@ -268,8 +300,8 @@ the EU sample draws from that zone.
 - **The rest is how different a zone is.** The losses are largest where the zone is one country with its own climate
   and labelling (Spain's zone 13, Bulgaria's zone 17), and in the classes whose meaning is national (grassland,
   forage legumes). Crops that look alike across Europe (maize, and wheat at low k) gain from the wider sample.
-- **The EU model is close to the zone model only where the zone dominates or borrows.** Zone 21 dominates the sample;
-  zone 24 borrows from its neighbour zone 21.
+- **The EU model is close to the zone model only where the zone dominates or borrows.** Zone 21 dominates the sample.
+  Zone 24 is over-represented in grassland, its main class, and borrows maize and wheat from other zones.
 
 **What this does not show:**
 - **Not that the EU model is a bad choice.** It is one model for nine zones. A zone model needs its own k parcels per
