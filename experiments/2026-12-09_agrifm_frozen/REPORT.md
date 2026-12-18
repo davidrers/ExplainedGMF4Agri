@@ -8,7 +8,9 @@ rests on one class. Prithvi does not learn potatoes at all (F1 0.001). Over the 
 0.576 against Prithvi's 0.611, and per parcel it is 0.020 below Prithvi even with potatoes counted. This is one
 draw and one seed, so differences of 0.01 to 0.02 are within the noise. The 0.03 to 0.08 gaps to TerraMind,
 TESSERA and the baseline are not. On this evidence AgriFM gives the main workflow nothing that its arms do not
-already provide.
+already provide. The ranking above is per pixel with all labels, the one setting where frozen
+TerraMind leads. Per parcel at K = 100 %, and at K = 20 and 5 %, frozen TESSERA v2 leads and the U-Net is
+usually second (`docs/phase1/results_estonia/REPORT.md`).
 
 ## Setup
 

@@ -9,6 +9,7 @@
 | Prithvi-EO-2.0 600M | 0.580 | 0.505 | 0.445 |
 | TESSERA v2 M | 0.618 | 0.582 | 0.504 |
 | AlphaEarth v1 | 0.523 | 0.497 | 0.449 |
+| AgriFM (K = 100 % only) | 0.581 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.598 | 0.562 | 0.351 |
 | THOR v1 L, fine-tuned | 0.627 | 0.535 | 0.404 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.613 | 0.540 | 0.394 |
@@ -25,6 +26,7 @@
 | Prithvi-EO-2.0 600M | 0.535 | 0.472 | 0.409 |
 | TESSERA v2 M | 0.602 | 0.574 | 0.502 |
 | AlphaEarth v1 | 0.484 | 0.455 | 0.425 |
+| AgriFM (K = 100 % only) | 0.515 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.545 | 0.511 | 0.316 |
 | THOR v1 L, fine-tuned | 0.545 | 0.475 | 0.369 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.545 | 0.492 | 0.371 |
@@ -41,6 +43,7 @@
 | Prithvi-EO-2.0 600M | 0.479 | 0.398 | 0.338 |
 | TESSERA v2 M | 0.515 | 0.471 | 0.394 |
 | AlphaEarth v1 | 0.410 | 0.383 | 0.339 |
+| AgriFM (K = 100 % only) | 0.471 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.509 | 0.466 | 0.271 |
 | THOR v1 L, fine-tuned | 0.525 | 0.431 | 0.300 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.513 | 0.439 | 0.297 |
@@ -57,6 +60,7 @@
 | Prithvi-EO-2.0 600M | 0.792 | 0.741 | 0.695 |
 | TESSERA v2 M | 0.788 | 0.770 | 0.729 |
 | AlphaEarth v1 | 0.738 | 0.721 | 0.696 |
+| AgriFM (K = 100 % only) | 0.772 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.824 | 0.788 | 0.691 |
 | THOR v1 L, fine-tuned | 0.802 | 0.754 | 0.682 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.803 | 0.768 | 0.700 |
@@ -73,6 +77,7 @@
 | Prithvi-EO-2.0 600M | 0.763 | 0.723 | 0.677 |
 | TESSERA v2 M | 0.798 | 0.784 | 0.755 |
 | AlphaEarth v1 | 0.748 | 0.735 | 0.720 |
+| AgriFM (K = 100 % only) | 0.754 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.779 | 0.749 | 0.693 |
 | THOR v1 L, fine-tuned | 0.758 | 0.711 | 0.669 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.768 | 0.743 | 0.701 |
@@ -89,6 +94,7 @@
 | Prithvi-EO-2.0 600M | 0.661 | 0.609 | 0.557 |
 | TESSERA v2 M | 0.709 | 0.687 | 0.638 |
 | AlphaEarth v1 | 0.637 | 0.617 | 0.596 |
+| AgriFM (K = 100 % only) | 0.650 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.686 | 0.649 | 0.556 |
 | THOR v1 L, fine-tuned | 0.661 | 0.601 | 0.526 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.668 | 0.639 | 0.572 |
@@ -105,6 +111,7 @@
 | Prithvi-EO-2.0 600M | 0.639 | 0.583 | 0.471 |
 | TESSERA v2 M | 0.622 | 0.594 | 0.558 |
 | AlphaEarth v1 | 0.530 | 0.506 | 0.455 |
+| AgriFM (K = 100 % only) | 0.612 | not run | not run |
 | TerraMind v1 L, fine-tuned | 0.687 | 0.624 | 0.515 |
 | THOR v1 L, fine-tuned | 0.653 | 0.578 | 0.427 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.655 | 0.588 | 0.479 |
@@ -121,6 +128,7 @@
 | Prithvi-EO-2.0 600M | 7 | 8 | 10 |
 | TESSERA v2 M | 34 | 22 | 4 |
 | AlphaEarth v1 | 20 | 21 | 24 |
+| AgriFM (K = 100 % only) | 24 | not run | not run |
 | TerraMind v1 L, fine-tuned | 5 | 7 | 7 |
 | THOR v1 L, fine-tuned | 8 | 9 | 9 |
 | Prithvi-EO-2.0 600M, fine-tuned | 6 | 9 | 7 |
@@ -137,6 +145,7 @@
 | Prithvi-EO-2.0 600M | 1.5 | 1.1 | 0.8 |
 | TESSERA v2 M | 0.9 | 0.8 | 0.5 |
 | AlphaEarth v1 | 0.9 | 0.7 | 0.5 |
+| AgriFM (K = 100 % only) | 1.1 | not run | not run |
 | TerraMind v1 L, fine-tuned | 4.8 | 4.1 | 2.8 |
 | THOR v1 L, fine-tuned | 8.0 | 7.0 | 4.7 |
 | Prithvi-EO-2.0 600M, fine-tuned | 6.7 | 5.9 | 3.9 |

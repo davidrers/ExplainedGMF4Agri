@@ -1,8 +1,9 @@
 """Figures and tables of the first Estonian results report (REPORT.md beside this file).
 
-Reads, without writing there, the main workflow's frozen arms (``results/kshot/EE_2021_rev/``) and the fine-tuned
-arms of ``experiments/2026-10-15_kshot_finetune`` (``results/2026-10-15_kshot_finetune/EE_2021_rev/``), both at
-45 epochs, and writes into ``figures/`` beside this file:
+Reads, without writing there, the main workflow's frozen arms (``results/kshot/EE_2021_rev/``), the fine-tuned
+arms of ``experiments/2026-10-15_kshot_finetune`` (``results/2026-10-15_kshot_finetune/EE_2021_rev/``) and frozen
+AgriFM of ``experiments/2026-12-09_agrifm_frozen`` (``results/2026-12-09_agrifm_frozen/EE_2021_rev/``, K = 100 %
+only), all at 45 epochs, and writes into ``figures/`` beside this file:
 
 * ``label_curves.png``: test Macro-F1 against the label budget K, per pixel and per parcel, frozen and fine-tuned;
 * ``finetune_gain.png``: fine-tuned minus frozen, per model and K, under three readouts;
@@ -32,6 +33,8 @@ HERE = Path(__file__).resolve().parent
 REPO = next(p for p in HERE.parents if (p / "pyproject.toml").exists())
 FROZEN_DIR = REPO / "results/kshot/EE_2021_rev"
 FT_DIR = REPO / "results/2026-10-15_kshot_finetune/EE_2021_rev"
+#: Frozen AgriFM, an experiment run with all labels only: a single point at K = 100 % in every figure.
+AGRIFM_DIR = REPO / "results/2026-12-09_agrifm_frozen/EE_2021_rev"
 OUT = HERE / "figures"
 
 #: Model label, frozen arm, fine-tuned arm (None: no encoder to train), colour slot, marker.
@@ -41,6 +44,7 @@ MODELS = [
     ("Prithvi-EO-2.0 600M", "prithvi_eo_v2_600_tl", "prithvi_eo_v2_600_tl_ft", 2, "D"),
     ("TESSERA v2 M", "tessera_v2_medium", "tessera_v2_medium_ft", 3, "^"),
     ("AlphaEarth v1", "alphaearth_v1", None, 4, "v"),
+    ("AgriFM (K = 100 % only)", "agrifm_s2", None, 5, "P"),
 ]
 BASELINE = ("U-Net from scratch", "unet_r18_scratch_s2s1")
 KS = [100, 20, 5]
@@ -48,7 +52,7 @@ PARCELS = {100: 86909, 20: 17390, 5: 4354}
 
 # The reference palette of the dataviz method (validated: five slots pass CVD and normal-vision separation on the
 # light surface; contrast below 3:1 for three slots is relieved by a marker per model and the tables).
-SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#4a3aa7"]
 SURFACE, INK, INK_2, MUTED, GRID, BASELINE_RULE = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 SEQUENTIAL = LinearSegmentedColormap.from_list("level", ["#f0efec", "#cde2fb", "#2a78d6", "#0d366b"])
 K_SHADES = {100: "#0d366b", 20: "#2a78d6", 5: "#9ec5f4"}
@@ -72,7 +76,7 @@ def f1_from_iou(iou: float) -> float:
 def load() -> tuple[pd.DataFrame, pd.DataFrame]:
     """One row per fit with every summary metric and the best validation Macro-F1, and per-class pixel F1."""
     rows, classes = [], []
-    for root, tuned in ((FROZEN_DIR, False), (FT_DIR, True)):
+    for root, tuned in ((FROZEN_DIR, False), (FT_DIR, True), (AGRIFM_DIR, False)):
         summary = pd.read_csv(root / "summary.csv")
         for _, s in summary.iterrows():
             cell = root / s["arm"] / f"P{int(s['pct'])}_draw{int(s['draw'])}_seed{int(s['seed'])}"
@@ -115,8 +119,9 @@ def label_curves(df: pd.DataFrame) -> None:
     for ax, (col, title) in zip(axes, (("macro_f1", "Per pixel"), ("parcel_macro_f1", "Per parcel"))):
         style(ax)
         for label, frozen, tuned, slot, marker in MODELS:
-            ax.plot(KS, [value(df, frozen, k, col) for k in KS], color=SLOTS[slot], marker=marker, lw=2, ms=7,
-                    markeredgecolor=SURFACE, markeredgewidth=1)
+            single = frozen == "agrifm_s2"   # one point, drawn larger and on top so it shows over the lines
+            ax.plot(KS, [value(df, frozen, k, col) for k in KS], color=SLOTS[slot], marker=marker, lw=2,
+                    ms=11 if single else 7, markeredgecolor=SURFACE, markeredgewidth=1, zorder=5 if single else 2)
             if tuned:
                 ax.plot(KS, [value(df, tuned, k, col) for k in KS], color=SLOTS[slot], marker=marker, lw=2, ms=7,
                         ls=(0, (4, 2)), markerfacecolor=SURFACE, markeredgewidth=1.5)
@@ -176,19 +181,28 @@ def finetune_gain(g: pd.DataFrame) -> None:
 
 def per_class(classes: pd.DataFrame) -> None:
     cols = [("TerraMind", "terramind_v1_large_s2s1"), ("THOR", "thor_v1_large_s2s1"),
-            ("Prithvi", "prithvi_eo_v2_600_tl"), ("TESSERA", "tessera_v2_medium"), ("AlphaEarth", "alphaearth_v1"),
+            ("Prithvi", "prithvi_eo_v2_600_tl"), ("AgriFM", "agrifm_s2"), ("TESSERA", "tessera_v2_medium"),
+            ("AlphaEarth", "alphaearth_v1"),
             ("U-Net", BASELINE[1]), ("TESSERA\nfine-tuned", "tessera_v2_medium_ft")]
     order = (classes[(classes["arm"] == "tessera_v2_medium") & (classes["pct"] == 100)]
              .sort_values("train_parcels", ascending=False))
     names = list(order["cls"])
     counts = dict(zip(order["cls"], order["train_parcels"]))
-    fig, axes = plt.subplots(1, 2, figsize=(12, 8.2), sharey=True, facecolor=SURFACE)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 8.2), sharey=True, facecolor=SURFACE)
     for ax, k in zip(axes, (100, 5)):
-        m = np.array([[classes[(classes["arm"] == a) & (classes["pct"] == k) & (classes["cls"] == c)]["f1"].iloc[0]
-                       for _, a in cols] for c in names])
-        ax.imshow(m, cmap=SEQUENTIAL, vmin=0, vmax=1, aspect="auto")
+        def cell(a: str, c: str) -> float:
+            v = classes[(classes["arm"] == a) & (classes["pct"] == k) & (classes["cls"] == c)]["f1"]
+            return float(v.iloc[0]) if len(v) else np.nan
+
+        m = np.array([[cell(a, c) for _, a in cols] for c in names])
+        cmap = SEQUENTIAL.copy()
+        cmap.set_bad(SURFACE)
+        ax.imshow(np.ma.masked_invalid(m), cmap=cmap, vmin=0, vmax=1, aspect="auto")
         for i in range(m.shape[0]):
             for j in range(m.shape[1]):
+                if np.isnan(m[i, j]):           # a model not run at this budget (AgriFM below K = 100 %)
+                    ax.text(j, i, "-", ha="center", va="center", fontsize=7.5, color=MUTED)
+                    continue
                 ax.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", fontsize=7.5,
                         color=SURFACE if m[i, j] > 0.6 else INK)
         ax.set_xticks(range(len(cols)), [l for l, _ in cols], fontsize=8.5)
@@ -223,8 +237,9 @@ def literature(df: pd.DataFrame, classes: pd.DataFrame) -> None:
         published.append(Line2D([], [], color=colour, marker=marker, ls=ls, lw=1.8, label=f"{model}, {scheme}"))
     ours = []
     for label, frozen, _, slot, marker in MODELS:
+        single = frozen == "agrifm_s2"
         ax.plot(x, [value(df, frozen, k, "parcel_macro_f1") for k in KS], color=SLOTS[slot], marker=marker, lw=2,
-                ms=7, markeredgecolor=SURFACE, markeredgewidth=1)
+                ms=11 if single else 7, markeredgecolor=SURFACE, markeredgewidth=1, zorder=5 if single else 2)
         ours.append(Line2D([], [], color=SLOTS[slot], marker=marker, lw=2, label=f"{label}, frozen"))
     ax.plot(x, [value(df, "tessera_v2_medium_ft", k, "parcel_macro_f1") for k in KS], color=SLOTS[3], marker="^",
             lw=2, ms=7, ls=(0, (4, 2)), markerfacecolor=SURFACE, markeredgewidth=1.5)
@@ -273,7 +288,8 @@ def tables(df: pd.DataFrame, g: pd.DataFrame, classes: pd.DataFrame) -> str:
         for arm, label in names.items():
             vals = [value(df, arm, k, col) for k in KS]
             fmt = "{:.0f}" if col == "ckpt_epoch" else "{:.1f}" if col == "fit_h" else "{:.3f}"
-            out.append(f"| {label} | " + " | ".join(fmt.format(v) for v in vals) + " |")
+            out.append(f"| {label} | " + " | ".join(fmt.format(v) if np.isfinite(v) else "not run" for v in vals)
+                       + " |")
         out.append("")
     out += ["## Fine-tuned minus frozen", "", "| Model | Readout | " + " | ".join(f"K = {k} %" for k in KS) + " |",
             "|---|---|" + "---|" * len(KS)]

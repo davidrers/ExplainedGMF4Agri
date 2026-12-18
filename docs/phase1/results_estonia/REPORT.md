@@ -1,6 +1,7 @@
 # Crop-type maps of Estonia 2021 from geospatial foundation models: first results
 
-19 October 2026; section 4 revised on 30 October 2026, section 3.5 added on 6 November 2026. Every number below
+19 October 2026; section 4 revised on 30 October 2026, section 3.5 added on 6 November 2026, AgriFM added on
+18 December 2026. Every number below
 comes from one random draw of the labels and one training seed per setting, so none has a confidence interval yet
 (section 5). The figures and [tables.md](tables.md) are made by [report.py](report.py), the maps of section 3.5 by
 [maps.py](maps.py).
@@ -15,6 +16,10 @@ comes from one random draw of the labels and one training seed per setting, so n
 - A U-Net trained from scratch, without pretraining, is hard to beat: it scores 0.616, 0.564 and 0.467. TESSERA
   stays above it at every budget, although frozen TESSERA is only narrowly above it with all labels (0.618).
   TerraMind beats it with all labels and ties it at 20 %. At 5 %, every token-grid model falls below it.
+- AgriFM, a foundation model pretrained for agriculture, was added later and run frozen with all labels only. It
+  scores 0.581 per pixel and 0.515 per parcel: level with Prithvi and THOR, and below TerraMind, TESSERA and the
+  U-Net. Its tie with Prithvi per pixel comes from potatoes, which Prithvi misses entirely. On the other 19 crops
+  AgriFM is 0.035 below Prithvi, and per parcel it is 0.020 below.
 - Fine-tuning pays off for TESSERA alone, by 0.04 to 0.08 Macro-F1. TerraMind, THOR and Prithvi gain about 0.01 in
   validation, which lies within the variation of a single seed.
 - Every model scores lower per parcel than per pixel, by 0.002 to 0.08, because small parcels are mapped poorly and
@@ -72,6 +77,7 @@ flowchart LR
 | **TerraMind v1 large** (IBM and ESA, Jakubik et al. 2025) | Single-date multimodal Earth observation (Sentinel-2, Sentinel-1 and more) | S2 + S1, each month run separately; the two sensors' features averaged | One 1,024-number feature per 160 m square (16 x 16 px), 14 x 14 per tile, for each of 12 months | Squeeze the 12 months to 768 channels, then a U-Net decoder that upsamples to 10 m: 53.3 M parameters | 306 M |
 | **THOR v1 large** (Norwegian Computing Center and ESA, Forgaard et al. 2026) | Single-date Sentinel-1, 2 and 3 | S2 (10 m and 20 m bands) + S1, each month separately; the three band groups averaged | As TerraMind: 160 m features, 12 months | Same decoder as TerraMind, 53.3 M | 314 M |
 | **Prithvi-EO-2.0 600M TL** (NASA and IBM, Szwarcman et al. 2024) | Time series of Harmonised Landsat and Sentinel-2, with date and location | S2 only (its six pretraining bands, all it accepts), the 12 months as one time series | One 1,280-number feature per 140 m square (14 x 14 px), for each month | Same design, 62.7 M | 631 M |
+| **AgriFM** (University of Hong Kong, Li et al. 2025), added in December 2026 | Time series of Sentinel-2, Landsat and MODIS, trained to predict the share of eight land covers in each scene, cropland among them | S2 only (its ten pretraining bands), the 12 months as one time series | Features at four sizes, 40, 80, 160 and 320 m. It merges the months as it goes: three steps of four months at 40 m, two at 80 m, one at 160 and 320 m | Each size projected to the U-Net decoder's widths, then the same U-Net decoder: 14.3 M | 88 M |
 | **TESSERA v2 Medium** (University of Cambridge, Feng et al. 2025) | Per-pixel yearly time series of Sentinel-2 and Sentinel-1 | S2 (10 bands) + S1, the 12 months of each pixel | 128 numbers per 10 m pixel, summarising its year | A small per-pixel network (two layers, 512 and 256): 0.2 M | 21 M |
 | **AlphaEarth Foundations v1** (Google DeepMind, Brown et al. 2025) | Many sources (optical, radar, lidar, climate) | Nothing: Google publishes the result for every pixel on Earth, and we download it | 64 numbers per 10 m pixel for 2021 | The same per-pixel network: 0.2 M | not released |
 | **U-Net from scratch** (baseline) | Nothing | S2 + S1, the 12 months stacked as 168 input channels | (no separate encoder) | A ResNet-18 U-Net, everything trained: 14.8 M | none |
@@ -80,12 +86,16 @@ The models fall into two families. TerraMind, THOR and Prithvi see the tile in s
 the whole tile at once, so their decoder has to rebuild the 10 m detail. TESSERA and AlphaEarth describe each 10 m
 pixel by its own year without reference to its neighbours, and their decoder classifies each pixel on its own. This
 256-fold difference in starting detail is the main reason the two families behave differently, which is why the
-decoder is matched within each family and not across them.
+decoder is matched within each family and not across them. AgriFM belongs to the first family but starts finer: it
+hands the decoder its own 40 m and 80 m features, where TerraMind, THOR and Prithvi upsample their 140 to 160 m
+squares. The U-Net decoder is the same as theirs, but the layer that feeds it is smaller (1.5 M against 40 to 50 M
+parameters).
 
 TerraMind, THOR, Prithvi and TESSERA were also run with their encoders trained, at a learning rate of 1e-5 after a
 one-epoch warm-up, with the decoder and all other settings unchanged. AlphaEarth cannot be fine-tuned, because only
 its outputs are published. Fine-tuned TESSERA is trained on the labelled pixels only, since unlabelled pixels carry
-no loss for a per-pixel model.
+no loss for a per-pixel model. AgriFM was run frozen and with all labels only, as a check of whether a model
+pretrained for agriculture adds anything; it is not part of the main workflow.
 
 ## 3. Results
 
@@ -101,6 +111,7 @@ no loss for a per-pixel model.
 | THOR v1 large, fine-tuned | 0.627 / 0.545 | 0.535 / 0.475 | 0.404 / 0.369 |
 | Prithvi-EO-2.0 600M, frozen | 0.580 / 0.535 | 0.505 / 0.472 | 0.445 / 0.409 |
 | Prithvi-EO-2.0 600M, fine-tuned | 0.613 / 0.545 | 0.540 / 0.492 | 0.394 / 0.371 |
+| AgriFM, frozen | 0.581 / 0.515 | not run | not run |
 | TESSERA v2 Medium, frozen | 0.618 / 0.602 | 0.582 / 0.574 | 0.504 / 0.502 |
 | TESSERA v2 Medium, fine-tuned | 0.660 / **0.639** | **0.630** / **0.603** | **0.581** / **0.566** |
 | AlphaEarth v1, frozen | 0.523 / 0.484 | 0.497 / 0.455 | 0.449 / 0.425 |
@@ -114,6 +125,10 @@ no loss for a per-pixel model.
   every budget; frozen TESSERA ties it with all labels and is above it at 20 and 5 %; TerraMind is above it only with
   all labels.
 - AlphaEarth is the weakest model with many labels but has the flattest curve: at 5 % it is level with Prithvi.
+- AgriFM, the single purple plus in the figure, is level with Prithvi and THOR with all labels, and 0.03 to 0.09 below
+  TerraMind, TESSERA and the U-Net, per pixel and per parcel. Being pretrained for agriculture gives it no edge
+  when it is frozen. Its authors only ever fine-tune it, which has not been run here.
+  Details: [`experiments/2026-12-09_agrifm_frozen/REPORT.md`](../../../experiments/2026-12-09_agrifm_frozen/REPORT.md).
 
 ### 3.2 Frozen against fine-tuned
 
@@ -147,7 +162,8 @@ Details: [`experiments/2026-10-15_kshot_finetune/REPORT.md`](../../../experiment
   to 87 %. (The size and vote figures in this section were measured on the 15-epoch fits; for the frozen token-grid
   models those are the same fits.)
 - The token-grid models lose most (0.02 to 0.08), because their squares of 140 to 160 m are larger than these fields.
-  TESSERA loses 0.002 to 0.03, which is why it leads per parcel at every budget.
+  TESSERA loses 0.002 to 0.03, which is why it leads per parcel at every budget. AgriFM loses 0.066 even though its
+  finest features are 40 m, so finer token-grid features alone do not save the small parcels.
 - Potatoes show the effect most clearly. They are grown mostly on household plots, with a median test parcel of
   0.12 ha, and frozen TerraMind scores 0.75 F1 on potatoes per pixel, mostly on the large commercial fields, but 0.18
   per parcel.
@@ -169,6 +185,11 @@ Rows are sorted by the number of training parcels, given in brackets.
 - Four crops are almost never found. Fresh vegetables, orchards, dried pulses and alfalfa score F1 0 to 0.26 for
   every model, even with all labels; they are mixed or small plots with few parcels. As 4 of the 20 classes, they
   alone cap Macro-F1 near 0.80.
+- AgriFM, at K = 100 % only, ranks sixth or seventh among AgriFM, the five other frozen models and the U-Net on 10
+  of the 18 crops that any of them finds. It loses most on crops that are told apart by the timing of their season:
+  rye (0.63 against 0.69 to 0.85 for the others except AlphaEarth), oats, spring rapeseed, and clover, where it is
+  last. AgriFM merges the months into three steps of four months at its finest scale, while TerraMind, THOR and
+  Prithvi keep all twelve. This may explain the pattern, but it has not been tested.
 - With 5 % of the labels, the 10 m models keep the small crops that the token-grid models and the U-Net lose.
   Potatoes drop to F1 0 for TerraMind, THOR, Prithvi and the U-Net but stay at 0.52 for frozen TESSERA and 0.70
   fine-tuned. Buckwheat behaves similarly, at 0.70 and 0.81 for TESSERA against 0 to 0.53 for the others. Prithvi
@@ -179,9 +200,9 @@ Rows are sorted by the number of training parcels, given in brackets.
 A test block is an area the models never saw, 1.6 km from any training parcel, so its map shows what a model would
 deliver on a new area. Every fit predicted every 10 m pixel of the test tiles, and the maps below show all ten fits:
 the six models with their encoder frozen (among them the U-Net, trained end to end) and the four fine-tuned
-encoders. Each fit is drawn twice. The raw map shows every pixel exactly as the model predicted it; nothing is
-masked, so wherever a raw map looks empty, the model predicted grassland, drawn in grey. The per-parcel map gives each
-declared parcel the crop that most of its pixels were predicted as, which is the vote behind the parcel score, and
+encoders. AgriFM, added later, is not in the maps. Each fit is drawn twice. The raw map shows every pixel exactly
+as the model predicted it; nothing is masked, so wherever a raw map looks empty, the model predicted grassland,
+drawn in grey. The per-parcel map gives each declared parcel the crop that most of its pixels were predicted as, which is the vote behind the parcel score, and
 outlines in black the parcels mapped wrong; land outside the declared parcels is near-white in this map and in the
 reference only.
 
@@ -280,6 +301,7 @@ to their 100 per class.
 | TESSERA v2 Medium, frozen | 20 crops | | 0.502 | 0.574 | 0.602 |
 | TESSERA v2 Medium, fine-tuned | 20 crops | | 0.566 | 0.603 | 0.639 |
 | AlphaEarth v1, frozen | 20 crops | | 0.425 | 0.455 | 0.484 |
+| AgriFM, frozen | 20 crops | | not run | not run | 0.515 |
 
 DirPA's own prior correction moves its Transformer by -0.05 to +0.06; no Estonian result in the paper exceeds 0.174
 over the 127 types or 0.313 over the coarse groups. Its results at 1, 5 and 10 parcels per class are in the figure
@@ -330,7 +352,7 @@ which is why our metric is Macro-F1. With all labels, the benchmark's Transforme
   before their best validation Macro-F1, and training for 45 instead of 15 epochs changed none of their frozen
   results. Testing the checkpoint of highest validation Macro-F1 for every model would settle whether fine-tuning
   helps them.
-- Only three budgets were run; the protocol plans 1, 5, 10, 20, 50 and 100 %.
+- Only three budgets were run; the protocol plans 1, 5, 10, 20, 50 and 100 %. AgriFM was run with all labels only.
 - Latvia and Portugal follow, and the comparison with EuroCropsML extends to them.
 - Training a classifier on per-parcel medians of our tiles, as EuroCropsML does, would put the published numbers and
   ours on the same split.
@@ -338,7 +360,8 @@ which is why our metric is Macro-F1. With all labels, the benchmark's Transforme
 ## Sources
 
 - Our results: `results/kshot/EE_2021_rev/` (frozen and baseline) and `results/2026-10-15_kshot_finetune/EE_2021_rev/`
-  (fine-tuned), 45 epochs, run on the UT HPC cluster, 16 to 18 October 2026. Method: [protocol.md](../protocol.md),
+  (fine-tuned), 45 epochs, run on the UT HPC cluster, 16 to 18 October 2026;
+  `results/2026-12-09_agrifm_frozen/EE_2021_rev/` (AgriFM, frozen, K = 100 %), 10 December 2026. Method: [protocol.md](../protocol.md),
   [pipeline.md](../pipeline.md), and in plain language [pipeline_overview.md](../pipeline_overview.md).
 - J. Reuss, J. Macdonald, S. Becker, E. Gikalo, K. Schultka, L. Richter, M. Körner (2026). Benchmarking for practice:
   few-shot time-series crop-type classification on the EuroCropsML dataset. *ISPRS Open Journal of Photogrammetry
@@ -349,6 +372,6 @@ which is why our metric is Macro-F1. With all labels, the benchmark's Transforme
   classification. arXiv 2511.16218. Estonian accuracy and kappa in Table 1; Macro-F1 only plotted (Figure 4).
 - The models: TerraMind, Jakubik et al. 2025, arXiv 2504.11171; THOR, Forgaard et al. 2026, arXiv 2601.16011;
   Prithvi-EO-2.0, Szwarcman et al. 2024, arXiv 2412.02732; TESSERA, Feng et al. 2025, arXiv 2506.20380; AlphaEarth
-  Foundations, Brown et al. 2025, arXiv 2507.22291.
+  Foundations, Brown et al. 2025, arXiv 2507.22291; AgriFM, Li et al. 2025, arXiv 2505.21357.
 - M. Järveoja (2021). Põllukultuuride tuvastamise masinõppe mudeli tunnuste olulisuse hindamine. MSc thesis,
   University of Tartu. [dspace.ut.ee](https://dspace.ut.ee/items/5f143077-3e65-4f9c-b493-e68eca91d30e)
