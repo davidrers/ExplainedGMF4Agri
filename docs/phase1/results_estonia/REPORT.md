@@ -361,8 +361,9 @@ which is why our metric is Macro-F1. With all labels, the benchmark's Transforme
 
 - Our results: `results/kshot/EE_2021_rev/` (frozen and baseline) and `results/2026-10-15_kshot_finetune/EE_2021_rev/`
   (fine-tuned), 45 epochs, run on the UT HPC cluster, 16 to 18 October 2026;
-  `results/2026-12-09_agrifm_frozen/EE_2021_rev/` (AgriFM, frozen, K = 100 %), 10 December 2026. Method: [protocol.md](../protocol.md),
-  [pipeline.md](../pipeline.md), and in plain language [pipeline_overview.md](../pipeline_overview.md).
+  `results/2026-12-09_agrifm_frozen/EE_2021_rev/` (AgriFM, frozen, K = 100 %), 10 December 2026. Method:
+  [protocol.md](../protocol.md), [pipeline.md](../pipeline.md), and in plain language
+  [pipeline_overview.md](../pipeline_overview.md).
 - J. Reuss, J. Macdonald, S. Becker, E. Gikalo, K. Schultka, L. Richter, M. Körner (2026). Benchmarking for practice:
   few-shot time-series crop-type classification on the EuroCropsML dataset. *ISPRS Open Journal of Photogrammetry
   and Remote Sensing* 19, 100117. arXiv 2504.11022. Numbers from section 6.1, Table 4a and Table B.18.
