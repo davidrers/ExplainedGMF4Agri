@@ -5,9 +5,10 @@
     python docs/phase1/pipeline_page/build_page.py
 
 Section 1 holds Phase 1's two experimental set-ups as tabs: the design's experimental workflow under the
-research questions, and the spatial transferability set-up, docs/research/transferability/transfer_setup.md
-converted by `md_html.py`. Section 2 is the design's model architecture with the current arms, section 3
-lists the six experiments of the analysis with links to their reports.
+research questions, and the spatial transferability set-up, docs/phase1/paper/transfer_setup.md
+converted by `md_html.py`. Section 2 is the design's model architecture with the current arms, in three views:
+crop segmentation only, crop segmentation + borders (2b) and crop classification only, an experiment (2c). Section 3
+lists the experiments of the analysis with links to their reports.
 Coordinates of section 2 are in design pixels; the page scales each diagram to the window.
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ import md_html
 import site_shell as S
 
 OUT = Path(__file__).with_name("index.html")
-TRANSFER_MD = Path(__file__).resolve().parents[2] / "research/transferability/transfer_setup.md"
+TRANSFER_MD = Path(__file__).resolve().parents[1] / "paper/transfer_setup.md"
 REPO = "https://github.com/davidrers/ExplainedGMF4Agri/blob/main"
 AS_OF = "11 November 2026"   # the state of the docs the page shows, in its header
 E = html.escape
@@ -629,6 +630,113 @@ architecture_html_2h = (f'<div class="stage" id="ah-stage" data-w="{STAGE_W}" st
                         f'font-size:18px">' + "".join(h_parts) + "</div>")
 
 # ----------------------------------------------------------------------------------------------
+# Section 2c: crop classification only, an experiment, not a workflow (experiment 10,
+# experiments/2026-12-10_parcel_head_on_decoder; TESSERA and AlphaEarth from experiments/2026-12-09_parcel_classification).
+# The crop-only view up to its decoder, ids prefixed p-; the segmentation head becomes a parcel classification head
+# ----------------------------------------------------------------------------------------------
+
+STAGE_H3 = 2032
+P_HEAD_Y, P_HEAD_H = 1600, 150
+P_OUT_Y, P_OUT_H = P_HEAD_Y + P_HEAD_H + 44, 76     # 1794
+P_EXP_URL = f"{REPO}/experiments/2026-12-10_parcel_head_on_decoder/REPORT.md"
+P_EARLIER_URL = f"{REPO}/experiments/2026-12-09_parcel_classification/REPORT.md"
+
+p_parts = [re.sub(r'id="([^"]+)"', r'id="p-\1"', p) for p in parts[:N_SHARED] if 'class="rowlab"' not in p]
+padd = p_parts.append
+
+for label, top in [("DATA SOURCE", 168), ("PREPROCESSING", 294), ("MODEL INPUT", 421), ("BACKBONE", 779),
+                   ("EMBEDDINGS<br>ON DISK", 1094), ("NECK", 1323), ("DECODER", 1516),
+                   ("HEAD", P_HEAD_Y + P_HEAD_H // 2 - 11), ("OUTPUT", P_OUT_Y + P_OUT_H // 2 - 11)]:
+    padd(f'<div class="rowlab" style="width:213px;top:{top}px">{label}</div>')
+
+# Token-grid lanes and the baseline: the crop-only neck and decoders, trained again with the new head
+for k in ("tm", "th", "pr"):
+    padd(arrow(CX[k], 1170, 44, k, "neck"))
+padd(box("p-neck", X["tm"], 1214, TG[1] - TG[0], 242, "tm th pr", "neck", TRAIN,
+         f'<div style="position:absolute;left:{(TG[1] - TG[0] - 464) // 2}px;top:16px;display:flex;flex-direction:column;'
+         f'align-items:center">{NECK_STACK}</div>'))
+padd(box("p-unet", X["un"], 1214, COLW, 342, "un", "dec", TRAIN, UN_STACK))
+for k in ("tm", "th", "pr"):
+    padd(arrow(CX[k], 1456, 44, k, "dec"))
+padd(box("p-dec-tg", X["tm"], 1500, TG[1] - TG[0], 56, "tm th pr", "dec",
+         TRAIN + ";display:flex;align-items:center;justify-content:center",
+         "<span><b>UNetDecoder</b> → 64 × 56 × 56 (Prithvi 64 × 64 × 64)</span>"))
+
+# TESSERA and AlphaEarth: no decoder in the crop-only pipeline, so the embedding goes to the head as it is
+for k in ("ts", "ae"):
+    padd(arrow(CX[k], 1170, 330, k, "dec"))
+padd(box("p-nodec-px", PX[0], 1500, PX[1] - PX[0], 56, "ts ae", "dec",
+         "background:#fff;border:1.5px dashed #999;border-radius:3px;display:flex;align-items:center;"
+         "justify-content:center;color:#555",
+         "<span><b>No decoder</b>: the embedding goes to the head as it is</span>"))
+
+
+def h_arrow(left, top, width):
+    """A small horizontal arrow inside a box, pointing right."""
+    return (f'<div style="position:absolute;left:{left}px;top:{top}px;width:{width - 9}px;height:1.5px;background:#222">'
+            f'</div><div style="position:absolute;left:{left + width - 10}px;top:{top - 5}px;border-top:5.5px solid '
+            f'transparent;border-bottom:5.5px solid transparent;border-left:9px solid #222"></div>')
+
+
+# The parcel classification head on every lane
+for k in X:
+    padd(arrow(CX[k], 1556, 44, k, "head"))
+P_W = RIGHT - X["tm"]
+p_pill = ('position:absolute;top:12px;height:36px;box-sizing:border-box;background:#fff;border:1.5px solid #c0802a;'
+          'border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:18px')
+pills = [(300, "features at 10 m"), (440, "<b>mean</b> over each parcel's labelled pixels"),
+         (500, "<b>MLP</b> 512 → 256 → 20 class logits per parcel")]
+GAP = 54
+x0 = (P_W - sum(w for w, _ in pills) - GAP * (len(pills) - 1)) // 2
+head_html = ""
+for i, (w, t) in enumerate(pills):
+    head_html += f'<div style="{p_pill};left:{x0}px;width:{w}px"><span>{t}</span></div>'
+    x0 += w
+    if i < len(pills) - 1:
+        head_html += h_arrow(x0 + 8, 30, GAP - 16)
+        x0 += GAP
+sub = 'position:absolute;top:60px;text-align:center;color:#444;font-size:16px;line-height:1.35'
+sep = 'position:absolute;top:60px;height:42px;border-left:1.5px dashed #c0802a'
+head_html += (
+    f'<div style="{sub};left:0;width:{TG[1] - TG[0]}px">the decoder\'s 64 features, stretched bilinearly to 10 m</div>'
+    f'<div style="{sep};left:{TG[1] + 23 - X["tm"]}px"></div>'
+    f'<div style="{sub};left:{PX[0] - X["tm"]}px;width:{PX[1] - PX[0]}px">the embedding, 128 or 64 values, '
+    f'standardised</div>'
+    f'<div style="{sep};left:{X["un"] - 24 - X["tm"]}px"></div>'
+    f'<div style="{sub};left:{X["un"] - X["tm"] + 20}px;width:{COLW - 40}px">the U-Net\'s 16 features at 10 m</div>'
+    f'<div style="position:absolute;left:0;top:116px;width:100%;text-align:center;color:#444;font-size:16px">loss: '
+    f'cross-entropy per parcel, each parcel counted once however it is split over chips · it replaces the crop-only '
+    f'view\'s 1 × 1 segmentation head</div>')
+padd(box("p-head", X["tm"], P_HEAD_Y, P_W, P_HEAD_H, "tm th pr ts ae un", "head", TRAIN, head_html))
+
+# One crop type per parcel
+for k in X:
+    padd(arrow(CX[k], P_HEAD_Y + P_HEAD_H, 44, k, "out"))
+padd(box("p-out", X["tm"], P_OUT_Y, P_W, P_OUT_H, "tm th pr ts ae un", "out",
+         EVAL + ";display:flex;align-items:center;justify-content:center;text-align:center;padding:0 40px",
+         "<span><b>Crop type per parcel</b>, one prediction for each test parcel from all its pixels, evaluated "
+         "identically for every lane: parcel Macro-F1 on the same 34,610 test parcels of the 1,475 test chips. No pixel "
+         "map</span>"))
+padd(f'<div style="position:absolute;left:{X["tm"]}px;top:{P_OUT_Y + P_OUT_H + 22}px;width:{P_W}px;text-align:center;'
+     f'font-size:16px;color:#555">An experiment, not a workflow: the token-grid lanes and the U-Net from experiment 10 '
+     f'({S.external(P_EXP_URL, "REPORT.md")}), TESSERA and AlphaEarth, whose crop-only pipeline has no decoder to keep, '
+     f'from the parcel run of 9 December ({S.external(P_EARLIER_URL, "REPORT.md")})</div>')
+
+# Brackets and legend, as in the crop-only view
+padd(f'<div class="brk" id="p-brk-frozen" style="left:{BX}px;top:553px;height:617px"></div>'
+     f'<div class="brk-t" style="left:{BX + 30}px;top:836px"><div style="font-weight:700">Runs once per model</div>'
+     f'<div style="font-size:16px;color:#555">(frozen)</div></div>'
+     f'<div class="brk" id="p-brk-trained" style="left:{BX}px;top:1214px;height:{P_HEAD_Y + P_HEAD_H - 1214}px"></div>'
+     f'<div class="brk-t" style="left:{BX + 30}px;top:{(1214 + P_HEAD_Y + P_HEAD_H) // 2 - 34}px"><div '
+     f'style="font-weight:700">Repeated for every label budget, draw and seed</div><div style="font-size:16px;'
+     f'color:#555">(trained)</div></div>')
+padd(parts[-1].replace("top:1858px", "top:1945px").replace("top:1880px", "top:1967px"))
+
+architecture_html_p = (f'<div class="stage" id="ap-stage" data-w="{STAGE_W}" style="position:relative;width:{STAGE_W}px;'
+                       f'height:{STAGE_H3}px;font-family:\'Helvetica Neue\',Helvetica,Arial,sans-serif;color:#222;'
+                       f'font-size:18px">' + "".join(p_parts) + "</div>")
+
+# ----------------------------------------------------------------------------------------------
 # Section 3: the experiments of the analysis
 # ----------------------------------------------------------------------------------------------
 
@@ -688,19 +796,34 @@ EXPERIMENTS = [
                 "the token-grid models lose 0.23 to 0.25 by K = 5 %.",
          decision="Became the two-head workflow (protocol D30, D31); its grid is the workflow's first run.",
          show=["h-up", "h-prue-px", "h-prue-un"]),
+    dict(n=10, arch="parcel", title="Crop classification only: a parcel head on the crop-only decoder",
+         folder="2026-12-10_parcel_head_on_decoder",
+         setup="TerraMind, THOR, Prithvi and the U-Net on all of EE_2021_rev, K = 100, 20 and 5 %, one seed, 45 epochs, "
+               "the decoder trained again with the new head. TESSERA and AlphaEarth, which have no decoder to keep, from "
+               "the parcel run of 9 December.",
+         result="At K = 100 % the parcel head ties or beats the crop-only vote per parcel (TerraMind 0.582 against 0.583, "
+                "THOR 0.577 against 0.516, Prithvi 0.566 against 0.535, U-Net 0.582 against 0.553); at 5 % all four "
+                "fall 0.025 to 0.055 below it. TESSERA's parcel head leads at every K (0.651, 0.629, 0.582, seed 0).",
+         status="An experiment: neither workflow uses a parcel head. The report traces the loss at low K to end-to-end "
+                "training from few parcel labels, not to the head; its next steps have not run.",
+         show=["p-head", "p-out"]),
 ]
 ARCH = {"crop": "Done on the crop segmentation only pipeline",
-        "two-head": "Done on the crop segmentation + border pipeline"}
+        "two-head": "Done on the crop segmentation + border pipeline",
+        "parcel": "Done on the crop classification only pipeline: the crop segmentation only pipeline with a parcel head"}
+VIEW = {"crop": "ar", "two-head": "ah", "parcel": "ap"}     # the architecture view each kind of experiment opens
 
 
 def exp_card(e):
     url = f"{REPO}/experiments/{e['folder']}/REPORT.md"
+    # an experiment the workflows took up records its decision; one they did not, its status
+    outcome = ("Decision", e["decision"]) if "decision" in e else ("Status", e["status"])
     return (f'<article class="exp"><div class="exp-num">{e["n"]}</div><div class="exp-box">'
             f'<a class="rep" href="{url}" target="_blank" rel="noopener">REPORT.md ↗</a>'
             f'<h3><a href="{url}" target="_blank" rel="noopener">{E(e["title"])}</a></h3>'
             f'<p class="arch">{ARCH[e.get("arch", "crop")]}</p>'
             f'<p class="setup">{E(e["setup"])}</p>'
-            f'<p><b>Result.</b> {E(e["result"])}</p><p><b>Decision.</b> {E(e["decision"])}</p>'
+            f'<p><b>Result.</b> {E(e["result"])}</p><p><b>{outcome[0]}.</b> {E(outcome[1])}</p>'
             f'<button class="show" type="button" data-exp="{e["n"]}">Show in the architecture</button></div></article>')
 
 
@@ -717,11 +840,15 @@ experiments_html = (
     '<b>Experiments 1 to 6 were done on the crop segmentation only pipeline</b>, before the crop segmentation + border '
     'pipeline existed. Each decided a part both pipelines share (the inputs, the frozen backbones and their saved '
     'features, frozen encoders), so their decisions carry over and none is rerun; experiments 1 to 3 ran on TerraMind or '
-    'THOR with Sentinel-2 alone. <b>Experiments 7 to 9 designed the crop segmentation + border pipeline.</b></p>'
+    'THOR with Sentinel-2 alone. <b>Experiments 7 to 9 designed the crop segmentation + border pipeline.</b> '
+    '<b>Experiment 10 replaced the crop segmentation head by a parcel classification head</b> (crop classification '
+    'only); it is an experiment, part of neither pipeline.</p>'
     '<div class="exp-list"><h3 class="exp-group">Crop segmentation only pipeline</h3>'
     + "".join(exp_card(e) for e in EXPERIMENTS if e.get("arch", "crop") == "crop")
     + '<h3 class="exp-group">Crop segmentation + border pipeline</h3>'
     + "".join(exp_card(e) for e in EXPERIMENTS if e.get("arch") == "two-head")
+    + '<h3 class="exp-group">Crop classification only pipeline</h3>'
+    + "".join(exp_card(e) for e in EXPERIMENTS if e.get("arch") == "parcel")
     + '<h3 class="exp-group">Results for Estonia 2021</h3>'
     + results_card(estonia_url, "Crop segmentation only model - Estonia 2021",
                    "Every arm frozen and fine-tuned, per pixel and per parcel, beside the published Estonian results.")
@@ -738,11 +865,12 @@ transfer_text = TRANSFER_MD.read_text(encoding="utf-8")
 TRANSFER_DATE = re.search(r"(?:Draft of|Agreed with the user on) ([^,.]+)", transfer_text).group(1)
 transfer_html = (
     '<article class="md">'
-    + md_html.convert(transfer_text, asset_prefix="../../research/transferability/",
-                      blob_prefix=f"{REPO}/docs/research/transferability/", id_prefix="tr-", heading_shift=2,
+    # the note sits in docs/phase1/paper/, a sibling of this folder, so its relative image paths hold here as they are
+    + md_html.convert(transfer_text, asset_prefix="",
+                      blob_prefix=f"{REPO}/docs/phase1/paper/", id_prefix="tr-", heading_shift=2,
                       source_dir=TRANSFER_MD.parent)
-    + f'<p class="md-src">Source: the research note '
-      f'{S.external(f"{REPO}/docs/research/transferability/transfer_setup.md", "transfer_setup.md")}, agreed on '
+    + f'<p class="md-src">Source: the paper\'s set-up note '
+      f'{S.external(f"{REPO}/docs/phase1/paper/transfer_setup.md", "transfer_setup.md")}, agreed on '
       f'{TRANSFER_DATE}; not yet in the protocol.</p></article>')
 
 # ----------------------------------------------------------------------------------------------
@@ -814,6 +942,53 @@ LANES_2H = {
 SHARED_2H = ("Every arm: 45 epochs at every K · whole chips in batches of 4 · PRUE's log-cosh Dice + the crop "
              "cross-entropy, its weight held at 0.3 × the border loss's pull · D4 augmentation · checkpoint of the best "
              "(object F1 + crop Macro-F1) / 2.")
+TO_HEAD = "the crop-only ChannelBottleneck 768 + UNetDecoder, trained again with the new head"
+LANES_P = {
+    "tm": ("TerraMind v1 large, crop classification only", [
+        ("Input", "S2 12 bands + S1 VV, VH, its cached features with all 8 flipped and rotated copies"),
+        ("Decoder", TO_HEAD),
+        ("Head", "the decoder's 64 features at 40 m, bilinear to 10 m, averaged over each parcel; MLP 512 → 256, 0.17 M"),
+        ("Trained", "53.45 M parameters"),
+        ("Optimiser", "learning rate 1e-4, batch 4 chips")]),
+    "th": ("THOR v1 large, crop classification only", [
+        ("Input", "S2 10 bands + S1 VV, VH, its cached features with all 8 flipped and rotated copies"),
+        ("Decoder", "exactly the crop-only one, 53,280,192 parameters, trained again with the new head"),
+        ("Head", "the decoder's 64 features at 40 m, bilinear to 10 m, averaged over each parcel; MLP 512 → 256, 0.17 M"),
+        ("Trained", "53.45 M parameters"),
+        ("Optimiser", "learning rate 1e-4, batch 4 chips")]),
+    "pr": ("Prithvi-EO-2.0 600M TL, crop classification only", [
+        ("Input", "S2 6 HLS bands + date and location, its cached features with all 8 flipped and rotated copies"),
+        ("Decoder", TO_HEAD),
+        ("Head", "the decoder's 64 features, bilinear to 10 m, averaged over each parcel; MLP 512 → 256, 0.17 M"),
+        ("Trained", "62.89 M parameters"),
+        ("Optimiser", "learning rate 1e-4, batch 4 chips")]),
+    "ts": ("TESSERA v2 Medium, crop classification only", [
+        ("Source", "the parcel run of 9 December (experiments/2026-12-09_parcel_classification): its crop-only "
+                   "pipeline has no decoder to keep"),
+        ("Input", "the frozen 128-d embedding, as in the crop-only view"),
+        ("Head", "the embedding averaged over each parcel and standardised; MLP 512 → 256"),
+        ("Trained", "0.20 M parameters"),
+        ("Optimiser", "learning rate 1e-3, batches of 32 parcels from a table of parcels, no D4 augmentation"),
+        ("Seeds", "0, 1 and 2; experiment 10 compares seed 0")]),
+    "ae": ("AlphaEarth v1, crop classification only", [
+        ("Source", "the parcel run of 9 December (experiments/2026-12-09_parcel_classification): its crop-only "
+                   "pipeline has no decoder to keep"),
+        ("Input", "Google's annual 64-d embedding of 2021, as in the crop-only view"),
+        ("Head", "the embedding averaged over each parcel and standardised; MLP 512 → 256"),
+        ("Trained", "0.17 M parameters"),
+        ("Optimiser", "learning rate 1e-3, batches of 32 parcels from a table of parcels, no D4 augmentation"),
+        ("Seeds", "0, 1 and 2; experiment 10 compares seed 0")]),
+    "un": ("U-Net from scratch, crop classification only", [
+        ("Input", "S2 + S1 on 168 channels (12 months × 14 bands)"),
+        ("Model", "the crop-only ResNet-18 U-Net, randomly initialised, trained end to end with the new head"),
+        ("Head", "the U-Net decoder's 16 features at 10 m averaged over each parcel; MLP 512 → 256, 0.15 M"),
+        ("Trained", "all 14.99 M parameters"),
+        ("Optimiser", "learning rate 1e-3, batch 4 chips")]),
+}
+SHARED_P = ("Every arm: 45 epochs at every K · cross-entropy per parcel, each parcel counted once · checkpoint of lowest "
+            "validation loss per parcel · one prediction per test parcel, its outline given. An experiment, not a "
+            "workflow: the token-grid arms and the U-Net keep the crop-only optimiser, weight decay, D4 augmentation and "
+            "batch of 4 chips (experiment 10); TESSERA and AlphaEarth come from the parcel run of 9 December.")
 SHARED = ("Every arm: 45 epochs at every K · AdamW, weight decay 0.05 · effective batch 4 chips · cross-entropy on "
           "labelled pixels · D4 augmentation · checkpoint of lowest validation loss.")
 
@@ -868,9 +1043,29 @@ WALKS = {
                   "given. Scored on the 1,475 test chips by border F1, the fields' panoptic quality and the crop Macro-F1 "
                   "per pixel and per parcel."),
     ],
+    "ap": [
+        dict(title="Data source", targets=["[data-row=src]"],
+             text="As in the crop-only view. The parcel ids now enter the model, in its head, not only the score."),
+        dict(title="Backbone", targets=["[data-row=bb]"], text="The same frozen encoders."),
+        dict(title="Embeddings on disk", targets=["[data-row=disk]"],
+             text="The same saved features, the token-grid training chips in their 8 flipped and rotated copies."),
+        dict(title="Neck", targets=["[data-row=neck]"],
+             text="The token-grid lanes keep the crop-only neck, trained again from the start with the new head."),
+        dict(title="Decoder", targets=["[data-row=dec]"],
+             text="The token-grid lanes keep their UNetDecoder and the baseline its ResNet-18 U-Net, both trained again "
+                  "end to end with the new head. TESSERA and AlphaEarth have no decoder in the crop-only view, so their "
+                  "embedding goes to the head as it is: their lane is the parcel run of 9 December."),
+        dict(title="Head", targets=["[data-row=head]"],
+             text="Where the network changes. In place of the 1 × 1 convolution on every pixel, the features at 10 m are "
+                  "averaged over each parcel's labelled pixels and an MLP (512, 256) gives 20 class logits per parcel. "
+                  "With it the loss and the checkpoint count each parcel once."),
+        dict(title="Output", targets=["[data-row=out]"],
+             text="One crop type per parcel and no pixel map, scored by parcel Macro-F1 on the same 34,610 test parcels. "
+                  "An experiment beside the two workflows: experiment 10 below."),
+    ],
 }
-SHOW = {str(e["n"]): dict(title=f"Experiment {e['n']}: {e['title']}", text=e["decision"],
-                          view="ah" if e.get("arch") == "two-head" else "ar",
+SHOW = {str(e["n"]): dict(title=f"Experiment {e['n']}: {e['title']}", text=e.get("decision", e.get("status")),
+                          view=VIEW[e.get("arch", "crop")],
                           targets=["#" + t for t in e["show"]]) for e in EXPERIMENTS}
 
 CSS = r"""
@@ -946,7 +1141,7 @@ h2.sec{font-family:var(--sans);font-size:40px;font-weight:700;color:#222;text-al
 .toolbar button[aria-pressed=true]{background:#2a2f38;color:#fff}
 .toolbar .hint{color:#666;margin-left:6px}
 .toolbar .seg{display:inline-flex;gap:0;margin-left:10px}.toolbar .seg button{border-radius:0}
-.toolbar .seg button:first-child{border-radius:16px 0 0 16px}.toolbar .seg button:last-child{border-radius:0 16px 16px 0;margin-left:-2px}
+.toolbar .seg button:first-child{border-radius:16px 0 0 16px}.toolbar .seg button:last-child{border-radius:0 16px 16px 0}.toolbar .seg button+button{margin-left:-2px}
 .viewport[hidden]{display:none}
 .viewport{position:relative;width:100%;overflow-x:auto;overflow-y:hidden}
 .stage{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -1208,7 +1403,7 @@ $$('.rq.on', wf).forEach(q => {
   q.addEventListener('mouseleave', () => { if (!W) clear(wf); });
 });
 
-// architecture: two views, crop types only (ar) and with field borders (ah)
+// architecture: three views, crop segmentation only (ar), with field borders (ah), crop classification only (ap)
 const arTb = $('#architecture .toolbar');
 function setView(v) {
   const old = arTb.dataset.for;
@@ -1223,8 +1418,8 @@ function setView(v) {
   fit(vp);
 }
 
-// architecture: follow one lane, in either view
-const card = $('#card'), arStages = ['ar', 'ah'].map(k => $('#' + k + '-stage'));
+// architecture: follow one lane, in any view
+const card = $('#card'), arStages = ['ar', 'ah', 'ap'].map(k => $('#' + k + '-stage'));
 let lane = null, laneStage = null;
 function closeCard() {
   if (!lane) return;
@@ -1243,11 +1438,11 @@ arStages.forEach(st => $$('.lane-btn', st).forEach(b => b.addEventListener('clic
   laneStage = st;
   $$('.lane-btn', st).forEach(x => x.setAttribute('aria-pressed', x === b));
   focus(st, $$('.n', st).filter(e => (e.dataset.lanes || '').split(' ').includes(k)));
-  const two = st.id === 'ah-stage';
-  const [title, rows] = (two && DATA.lanes2[k]) || DATA.lanes[k];
+  const view = DATA.views[st.id.split('-')[0]] || {};
+  const [title, rows] = (view.lanes || {})[k] || DATA.lanes[k];
   $('h4', card).textContent = title;
   $('dl', card).innerHTML = rows.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('');
-  $('.shared', card).textContent = two ? DATA.shared2 : DATA.shared;
+  $('.shared', card).textContent = view.shared || DATA.shared;
   card.hidden = false;
 })));
 $('button', card).addEventListener('click', closeCard);
@@ -1266,8 +1461,9 @@ DATA_JSON = json.dumps(dict(
     walks=WALKS,
     lanes={k: [t, [[a, b] for a, b in rows]] for k, (t, rows) in LANES.items()},
     show=SHOW,
-    lanes2={k: [t, [[a, b] for a, b in rows]] for k, (t, rows) in LANES_2H.items()},
-    shared=SHARED, shared2=SHARED_2H,
+    shared=SHARED,
+    views={v: dict(lanes={k: [t, [[a, b] for a, b in rows]] for k, (t, rows) in lanes.items()}, shared=shared)
+           for v, lanes, shared in [("ah", LANES_2H, SHARED_2H), ("ap", LANES_P, SHARED_P)]},
 ), ensure_ascii=False).replace("</", "<\\/")
 
 
@@ -1305,9 +1501,10 @@ page = S.head("Phase 1 · GFMs Benchmark · ExplainedGFM4Agri",
 
 <section id="architecture">
 <h2 class="sec">2. Model architecture</h2>
-{toolbar("ar", '<span class="seg" role="group" aria-label="Architecture"><button type="button" data-act="view" data-view="ar" aria-pressed="true">Crop segmentation only</button><button type="button" data-act="view" data-view="ah" aria-pressed="false">Crop segmentation + borders</button></span><span class="hint">Click a model name to follow its lane.</span>')}
+{toolbar("ar", '<span class="seg" role="group" aria-label="Architecture"><button type="button" data-act="view" data-view="ar" aria-pressed="true">Crop segmentation only</button><button type="button" data-act="view" data-view="ah" aria-pressed="false">Crop segmentation + borders</button><button type="button" data-act="view" data-view="ap" aria-pressed="false">Crop classification only</button></span><span class="hint">Click a model name to follow its lane.</span>')}
 <div class="viewport" id="ar-vp">{architecture_html}</div>
 <div class="viewport" id="ah-vp" hidden>{architecture_html_2h}</div>
+<div class="viewport" id="ap-vp" hidden>{architecture_html_p}</div>
 </section>
 
 <section id="experiments">

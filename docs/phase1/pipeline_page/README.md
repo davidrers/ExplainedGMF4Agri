@@ -5,7 +5,7 @@ GitHub Pages serves `docs/` from `main`. The site has four pages, all generated 
 | Page | File | Holds |
 |---|---|---|
 | Landing | `docs/index.html` | The thesis title, author and supervisors, the target system, a Sentinel-2 mosaic of Estonian fields with a draggable wipe to its EuroCrops labels, and the three phases as the chain of `phases.png` (satellite, GFM, XAI and uncertainty, LLM, report), each opening its page |
-| Phase 1 · GFMs Benchmark | `docs/phase1/pipeline_page/index.html` | (1) The experimental set-up, as two tabs: **Pipeline**, the interactive experimental workflow under the research questions with its fairness rules, and **Spatial transferability**, `docs/research/transferability/transfer_setup.md` converted to HTML with its maps; (2) the model architecture of the six arms, switchable between the crop-only and the two-head architecture; (3) the experiments, each linked to its `REPORT.md` with a subtitle naming the pipeline it was done on (1 to 6 crop segmentation only, 7 to 9 crop segmentation + border), with the Estonia results reports of both workflows |
+| Phase 1 · GFMs Benchmark | `docs/phase1/pipeline_page/index.html` | (1) The experimental set-up, as two tabs: **Pipeline**, the interactive experimental workflow under the research questions with its fairness rules, and **Spatial transferability**, `docs/research/transferability/transfer_setup.md` converted to HTML with its maps; (2) the model architecture of the six arms, switchable between three architectures: crop segmentation only, crop segmentation + borders, and crop classification only (the crop-only pipeline with a parcel classification head; an experiment, not a workflow); (3) the experiments, each linked to its `REPORT.md` with a subtitle naming the pipeline it was done on (1 to 6 crop segmentation only, 7 to 9 crop segmentation + border, 10 crop classification only), with the Estonia results reports of both workflows |
 | Phase 2 · XAI + UQ | `docs/phase2/index.html` | The experimental set-up, as two tabs. **XAI · Explainability**: the set-up of `docs/phase2/explainability_setup.md`, as a flow of three steps (the agronomic questions; the agronomic ground truth with its sample matrix of crop cues; the experimentation, with the method flowchart and its loop back to the assessment). **UQ · Uncertainty quantification**: a diagram of the approaches by what is available of a model (user, 4 December 2026): an embedding as a product, still open; the backbone available, checked by model calibration (calibrated confidence, reliability diagrams), predictive uncertainty (MC dropout, deep ensembles) and robustness (to be defined). Then the research questions, as `thesis_design.md` states them |
 | Phase 3 · LLM Report | `docs/phase3/index.html` | The planned experimental set-up and the research questions, as `thesis_design.md` states them |
 
@@ -17,7 +17,7 @@ https://raw.githack.com/davidrers/ExplainedGMF4Agri/main/docs/index.html
 
 Phase 1 interactions: **Step through** walks each diagram step by step; **Live** animates the flow along the arrows;
 **Fit / 100 %** switches between the whole diagram and its design size; **Status** marks what is built in the
-workflow; hovering RQ1.1, RQ1.2 or a fairness rule lights the steps that carry it; **Crop segmentation only / Crop segmentation + borders** switches the architecture view; clicking a model name follows its lane
+workflow; hovering RQ1.1, RQ1.2 or a fairness rule lights the steps that carry it; **Crop segmentation only / Crop segmentation + borders / Crop classification only** switches the architecture view; clicking a model name follows its lane
 and shows its settings; **Show in the architecture** points from an experiment to the part of the pipeline it
 decided. A link to `#workflow`, `#transferability` or any heading inside the transferability set-up opens its tab.
 Phase 2: the two tabs switch with a click or the arrow keys; a link to `#explainability`, `#uncertainty` or any
@@ -37,7 +37,7 @@ set-up and the experiment reports say, and nothing they do not. They change with
    ```
 
 3. Check in a browser. Landing: drag the line across the image, follow each phase. Phase 1: run Step through on
-   both diagrams, hover RQ1 and a fairness rule, click each model name, toggle Status, follow every `REPORT.md` link,
+   every diagram, switch through the three architecture views, hover RQ1 and a fairness rule, click each model name, toggle Status, follow every `REPORT.md` link,
    switch to the Spatial transferability tab and back, and look for overlapping boxes at Fit and at 100 %. Phase 2:
    switch between the XAI and UQ tabs and open `#uncertainty` directly; the sample matrix and both diagrams fit at
    desktop width; at phone width the tables and the diagrams scroll sideways inside their frames. Every page at phone width too.
@@ -55,8 +55,9 @@ set-up and the experiment reports say, and nothing they do not. They change with
 | The architecture drawing | Section 2 of `build_page.py`. Columns sit at `X` (design pixels, each `COLW` wide), boxes are made with `box()` and arrows with `arrow()`. Each element names the arms it belongs to (`lanes`, which a model-name click lights) and its row (`row`, which a Step through step lights) |
 | The architecture's Step through text | `WALKS["ar"]` |
 | The two-head architecture drawing | Section 2b of `build_page.py`: it reuses the crop-only view's rows up to the saved features (`N_SHARED`, ids prefixed `h-`) and draws its own decoders, fifth block, heads and output; its Step through text is `WALKS["ah"]`, the baseline's card `LANES_2H`, the card footer `SHARED_2H` |
-| An experiment of the analysis | `EXPERIMENTS`: `folder` makes the `REPORT.md` link, `arch` (`crop`, the default, or `two-head`) its tag, its group and the view Show in the architecture opens, `show` the ids of the boxes it lights (`h-` ids for the two-head view) |
-| The transferability set-up | `docs/research/transferability/transfer_setup.md` itself; `md_html.py` converts it at every build. Its colour emoji become swatches in the colours of its maps (`SWATCHES`) |
+| The crop classification only drawing | Section 2c of `build_page.py`, an experiment's architecture (experiment 10, with TESSERA and AlphaEarth from `experiments/2026-12-09_parcel_classification`): it reuses the crop-only view's rows up to the saved features (ids prefixed `p-`), draws the crop-only neck and decoders again and its own parcel head and output; its Step through text is `WALKS["ap"]`, the lane cards `LANES_P`, the card footer `SHARED_P` |
+| An experiment of the analysis | `EXPERIMENTS`: `folder` makes the `REPORT.md` link, `arch` (`crop`, the default, `two-head` or `parcel`) its tag, its group and the view Show in the architecture opens (`VIEW`), `show` the ids of the boxes it lights (`h-` ids for the two-head view, `p-` for crop classification only); `decision` for an experiment a workflow took up, `status` for one none did |
+| The transferability set-up | `docs/phase1/paper/transfer_setup.md` itself; `md_html.py` converts it at every build. Its colour emoji become swatches in the colours of its maps (`SWATCHES`) |
 | The thesis title, author, supervisors, target system | `TITLE`, `AUTHOR`, `PROGRAMME`, `SUPERVISORS`, `TARGET` in `site_shell.py` |
 | A phase's name, topic, status and research questions | `PHASES` in `site_shell.py` (the landing, the top bar and every banner read it) |
 | The explainability set-up of Phase 2 | `XAI` in `site_shell.py`, worded as `docs/phase2/explainability_setup.md`: change both together. The sample matrix is `XAI["matrix"]` (a cell that starts with `*` is drawn as a cue); the method flowchart is `xai_flow()`, in design pixels; the step colours are `XAI_TONES` |

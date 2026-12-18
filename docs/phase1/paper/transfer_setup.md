@@ -28,7 +28,7 @@ describes a climate, as a thermal regime crossed with a moisture regime, unless 
 condition applies, in which case that condition names the class (a special class). The map shows the classes found
 in the 19 countries:
 
-![GAEZ v5 AEZ, 33 classes](figures/aez33_classes.png)
+![GAEZ v5 AEZ, 33 classes](../../research/transferability/figures/aez33_classes.png)
 
 Twelve of these classes have enough labelled land for a model and at least four crop species that each cover 1 %
 or more:
@@ -51,7 +51,7 @@ or more:
 The next map places the 12 zones on the chips of the 19 countries, in the colours used in the matrices below,
 with the special classes in greys:
 
-![The 12 zones of the zone matrix](figures/zones_matrix.png)
+![The 12 zones of the zone matrix](../../research/transferability/figures/zones_matrix.png)
 
 Every block also carries the climate beneath it as a tag, so that the results of a special zone can be read by
 climate. The crop-calendar zones of ESA WorldCereal are not used for training; they only tag the country pairs in
@@ -78,16 +78,16 @@ Q2.
 The maps show where each model's blocks lie: training in blue, validation in light blue, test in red and the
 remaining labelled land in grey.
 
-![Country samples](figures/samples_countries.png)
+![Country samples](../../research/transferability/figures/samples_countries.png)
 
-![Zone samples](figures/samples_zones.png)
+![Zone samples](../../research/transferability/figures/samples_zones.png)
 
 The bars give the crop mix of each model for the whole domain, its training sample and its test sample, by crop
 family:
 
-![Crop mix of the country models](figures/samples_crops_country.png)
+![Crop mix of the country models](../../research/transferability/figures/samples_crops_country.png)
 
-![Crop mix of the zone models](figures/samples_crops_zone.png)
+![Crop mix of the zone models](../../research/transferability/figures/samples_crops_zone.png)
 
 ## Crop classes
 
@@ -254,7 +254,7 @@ with a few target labels, are kept for later.
 
 ## Files
 
-All in this folder, run from the repository root with `poetry run python docs/research/transferability/<script>`:
+All in [docs/research/transferability/](../../research/transferability/README.md), run from the repository root with `poetry run python docs/research/transferability/<script>`:
 `label_blocks.py` (labels per block), `draw_samples.py` (the samples and their figures), `crop_classes.py` (the crop
 classes), `zone_pools.py` and `aez_maps.py` (the zones and their maps), `gaez_metrics.py` (the climate metrics).
 The export of the drawn chips: `scripts/hub/build_sample_chips.py`, into `data/eurocrops_chips/<CC>_2021_transfer/`.
