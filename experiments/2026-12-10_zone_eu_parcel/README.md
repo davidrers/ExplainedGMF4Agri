@@ -110,7 +110,11 @@ zones in 19 countries.
 
 `summary.csv` has one row per fit and test zone.
 
-**Report.** `report.py` writes `figures/` once the results are in, and `REPORT.md` is written from them.
+**Report.** `report.py` writes `figures/` once the results are in, and `REPORT.md` is written from them. Since
+18 December 2026 the report covers the cross-zone tests too:
+`crosszone.py --arm tessera_v2_medium` and `crosszone.py --arm unet_r18_scratch_s2s1 --k 10` (hub) score every zone
+model on all 9 zones from its stored `last_state.pt`, into `results/2026-12-10_zone_eu_parcel_cross/`, and
+`report_transfer.py` writes `figures_transfer/` (figures, `scores.csv`, `tables.md`).
 
 **Convergence check, 13 December 2026.** Under the agreed schedule (10,000 updates of 4 chips) the token-grid arms
 and the U-Net do not fit the EU pool at k = 50 and 250: TerraMind's final training loss is 2.11 and 2.12 there
@@ -133,7 +137,7 @@ at k of 50 and more is therefore mostly a schedule artefact: it measures which f
 came from. Zone 21's own model (0.147) is unconverged too, so a fair comparison needs the same number of labelled
 parcels per update in every fit. TESSERA's head (32 parcels per update) converges in every cell and is not affected.
 
-**Outcome, TESSERA and the U-Net** ([REPORT.md](REPORT.md), 17 December 2026). At the same k parcels per species,
+**Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
 250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country
 (13 Spain, 17 Bulgaria: about −0.11), small in zone 21 (48 % of the sample), and the EU model is ahead in zone 24 at
@@ -142,3 +146,14 @@ holds from the zone in 8 of 9 zones, but far fewer than k. TESSERA beats the U-N
 but the U-Net does not converge at k ≥ 50 under this schedule, so its numbers there are a floor. TerraMind, THOR and
 Prithvi are not reported: their EU models did not train (convergence check above). The rerun of the token-grid arms
 and the U-Net with equal parcels per update is still open.
+
+**Outcome, cross-zone transfer and zone against EU** ([REPORT.md](REPORT.md), 18 December 2026). Every TESSERA zone
+model (k = 10, 50, 250) and every U-Net zone model (k = 10) was scored on all 9 zones, without a refit. TESSERA loses
+0.11 to 0.14 of the target zone's own score (decision 15) within a climate group and 0.23 to 0.27 between groups, at
+every k and in every draw; between the temperate zones only 0.06 to 0.10, and the cold zone 24 is apart both ways. In
+4 zones a neighbour's model beats the own one at k = 250. The EU model loses 0.04 to 0.10, less than any foreign
+zone model; but on the pooled EU test set a single arable zone's model (20, 17 or 13) does as well or better at
+k ≥ 50. Cereals are the most climate-bound crops, grassland and forage legumes lose under every transfer, maize
+travels. At k = 10 TESSERA keeps a larger share of its home score abroad than the U-Net (0.14 against 0.22 within,
+0.27 against 0.36 between) and more at the same home score, but loses as much absolute Macro-F1: its lead abroad is
+mostly its lead at home.
