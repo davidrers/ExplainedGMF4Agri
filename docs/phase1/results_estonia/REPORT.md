@@ -202,9 +202,9 @@ deliver on a new area. Every fit predicted every 10 m pixel of the test tiles, a
 the six models with their encoder frozen (among them the U-Net, trained end to end) and the four fine-tuned
 encoders. AgriFM, added later, is not in the maps. Each fit is drawn twice. The raw map shows every pixel exactly
 as the model predicted it; nothing is masked, so wherever a raw map looks empty, the model predicted grassland,
-drawn in grey. The per-parcel map gives each declared parcel the crop that most of its pixels were predicted as, which is the vote behind the parcel score, and
-outlines in black the parcels mapped wrong; land outside the declared parcels is near-white in this map and in the
-reference only.
+drawn in grey. The per-parcel map gives each declared parcel the crop that most of its pixels were predicted as,
+which is the vote behind the parcel score, and outlines in black the parcels mapped wrong; land outside the declared
+parcels is near-white in this map and in the reference only.
 
 The places are three of the 40 complete test blocks (8.96 x 8.96 km), chosen for their landscape, and two single test
 tiles (2.24 km) at full resolution, the unit the models predict. The maps at K = 100 % are shown below, and those at
