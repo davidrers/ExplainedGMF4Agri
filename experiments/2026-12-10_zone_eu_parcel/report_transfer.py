@@ -395,6 +395,33 @@ def tables(m: pd.DataFrame, raw: pd.DataFrame, sp: pd.DataFrame, share: pd.DataF
     g = d.groupby(["pair", "k"]).agg(loss=("loss", "mean"), drop=("drop", "mean"), n=("loss", "size")).reset_index()
     L += _md(g.pivot(index="pair", columns="k", values="loss").reset_index(), "{:+.2f}")
     L += ["", "Pairs per group pair: " + ", ".join(f"{p}: {n}" for p, n in g[g.k == g.k.min()][["pair", "n"]].values)]
+    # robustness of the within / between contrast: zone 24 lies only in between-group pairs and is the weakest zone
+    L += ["", "## The within / between contrast without zone 24, and paired by source and by target", "",
+          "Zone 24 is the only cold zone, so all 16 of its pairs are between groups. Without it: 26 within-group and "
+          "30 between-group pairs. 'By source': for each source zone 11 to 21, its mean between-group loss minus its "
+          "mean within-group loss (removes how good a source model is); 'by target' likewise per target zone.", ""]
+    rows = []
+    for arm in ARMS:
+        for k in sorted(m[m.arm == arm].k.unique()):
+            if not cross_complete(raw, arm, k):
+                continue
+            d = m[(m.arm == arm) & (m.k == k) & m.kind.isin(["within group", "between groups"])
+                  & (m.source != "24") & (m.target != "24")]
+            w, b = d[d.kind == "within group"], d[d.kind == "between groups"]
+            r = {"arm": ARMS[arm][0], "k": k, "within: loss / drop": f"{w.loss.mean():.3f} / {w['drop'].mean():.3f}",
+                 "between: loss / drop": f"{b.loss.mean():.3f} / {b['drop'].mean():.3f}",
+                 "ratio of losses": f"{b.loss.mean() / w.loss.mean():.2f}"}
+            for by in ("source", "target"):
+                g2 = d.groupby([by, "kind"]).loss.mean().unstack()
+                diff = g2["between groups"] - g2["within group"]
+                r[f"by {by}: between > within"] = f"{int((diff > 0).sum())} of {len(diff)} ({diff.mean():+.3f})"
+            rows.append(r)
+    L += _md(pd.DataFrame(rows))
+    L += ["", "## Mean loss abroad of each source zone model against the EU model's loss (TESSERA)", ""]
+    src = m[(m.arm == TESS) & m.kind.isin(["within group", "between groups"])].pivot_table(
+        index="source", columns="k", values="loss")
+    src.loc["EU"] = m[(m.arm == TESS) & (m.kind == "EU model")].groupby("k").loss.mean()
+    L += _md(src.reindex(SOURCES).reset_index().rename(columns={"source": "model"}), "{:.3f}")
     # best foreign
     L += ["", "## Best foreign zone model per zone (TESSERA), and what it is worth in local labels", "",
           "k*: the foreign model's score read off the target zone's own curve over k (log-linear between 10, 50, 250).",

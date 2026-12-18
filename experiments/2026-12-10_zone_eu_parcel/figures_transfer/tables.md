@@ -214,6 +214,32 @@ Parcel Macro-F1 over each test zone's supported species, last state, mean of 3 d
 
 Pairs per group pair: cold -> subtropical: 5, cold -> temperate: 3, subtropical -> cold: 5, subtropical -> subtropical: 20, subtropical -> temperate: 15, temperate -> cold: 3, temperate -> subtropical: 15, temperate -> temperate: 6
 
+## The within / between contrast without zone 24, and paired by source and by target
+
+Zone 24 is the only cold zone, so all 16 of its pairs are between groups. Without it: 26 within-group and 30 between-group pairs. 'By source': for each source zone 11 to 21, its mean between-group loss minus its mean within-group loss (removes how good a source model is); 'by target' likewise per target zone.
+
+| arm | k | within: loss / drop | between: loss / drop | ratio of losses | by source: between > within | by target: between > within |
+|---|---|---|---|---|---|---|
+| TESSERA v2 | 10 | 0.141 / 0.063 | 0.219 / 0.105 | 1.55 | 6 of 8 (+0.102) | 5 of 8 (+0.072) |
+| TESSERA v2 | 50 | 0.114 / 0.056 | 0.191 / 0.107 | 1.67 | 7 of 8 (+0.108) | 5 of 8 (+0.065) |
+| TESSERA v2 | 250 | 0.130 / 0.072 | 0.208 / 0.120 | 1.60 | 7 of 8 (+0.090) | 7 of 8 (+0.077) |
+| U-Net (scratch) | 10 | 0.218 / 0.055 | 0.333 / 0.096 | 1.53 | 6 of 8 (+0.137) | 7 of 8 (+0.093) |
+
+## Mean loss abroad of each source zone model against the EU model's loss (TESSERA)
+
+| model | 10 | 50 | 250 |
+|---|---|---|---|
+| 11 | 0.418 | 0.378 | 0.350 |
+| 12 | 0.252 | 0.243 | 0.288 |
+| 13 | 0.120 | 0.119 | 0.074 |
+| 14 | 0.285 | 0.161 | 0.159 |
+| 15 | 0.062 | 0.104 | 0.142 |
+| 17 | 0.102 | 0.033 | 0.122 |
+| 20 | 0.100 | 0.052 | 0.150 |
+| 21 | 0.166 | 0.133 | 0.242 |
+| 24 | 0.527 | 0.459 | 0.371 |
+| EU | 0.039 | 0.090 | 0.097 |
+
 ## Best foreign zone model per zone (TESSERA), and what it is worth in local labels
 
 k*: the foreign model's score read off the target zone's own curve over k (log-linear between 10, 50, 250).

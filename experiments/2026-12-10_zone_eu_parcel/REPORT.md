@@ -7,20 +7,27 @@ figures stay in `figures_tessera_unet/`, and the ones quoted here are in `figure
 ## Answer
 
 - **Cross-zone transfer (Q2).** A TESSERA zone model used in another zone keeps most of its value when the two zones
-  share a climate group, and loses about twice as much when they do not. The mean loss against the target zone's own
-  model is 0.11 to 0.14 within a group and 0.23 to 0.27 between groups (k = 10, 50, 250). Between the three temperate
-  zones (17, 20, 21) it is 0.06 to 0.10. The cold zone 24 is the outlier both ways: its model loses 0.33 to 0.53
-  elsewhere, and the others lose 0.26 to 0.36 there at k = 250.
-- **A neighbour can beat the home model.** In 4 of the 9 zones (12, 14, 15, 21) a foreign zone model scores above
-  the zone's own model at k = 250: zone 13's model on the subtropical zones 12, 14 and 15, and zone 20's on zone 21.
+  share a climate group, and loses more when they do not. The mean loss against the target zone's own model is 0.11
+  to 0.14 within a group and 0.23 to 0.27 between groups (k = 10, 50, 250). Part of that gap is the cold zone 24,
+  which lies only in between-group pairs and is the weakest zone. Without it, between-group pairs lose 0.19 to 0.22,
+  about 1.6 times the within-group loss, and the contrast holds for 6 or 7 of the 8 other source zones. The costly
+  direction is subtropical to temperate (0.23 to 0.28); between the three temperate zones (17, 20, 21) the loss is
+  0.06 to 0.10. Zone 24 is apart both ways: its model loses 0.33 to 0.53 elsewhere, and the others lose 0.26 to 0.36
+  there at k = 250.
+- **A neighbour can beat the home model.** In 4 of the 9 zones a foreign zone model scores above the zone's own
+  model at k = 250, clearly in two: zone 13's model on zones 12 (+0.044) and 14 (+0.036). In zones 15 (zone 13's
+  model, +0.003) and 21 (zone 20's, +0.017) the margin is within draw noise.
 - **Zone model against the EU model (Q4).** At the same k per species, each zone's own model beats the EU model on
   that zone by 0.026, 0.053 and 0.052 parcel Macro-F1 on average (loss 0.04, 0.09 and 0.10). The EU model loses
   most where the zone holds little of its sample and lies in one country (13 Spain, 17 Bulgaria: loss 0.17 to 0.23).
-  It still loses less on average than any foreign zone model.
+  It loses less than the average foreign zone model, though not less than every one: at k = 50 zones 17's and 20's
+  models lose less abroad (0.03, 0.05 against 0.09), at k = 250 zone 13's (0.07 against 0.10).
 - **Every model on all of Europe.** On the EU test set (all 9 zones' test parcels pooled) the EU model scores 0.438,
-  0.462 and 0.526. At k = 50 and 250 a single zone's model does as well or better: zone 20's scores 0.526 and 0.545.
-  Averaged over the 9 zones, zone 17's model (k = 50) and zone 13's (k = 250) are ahead of the EU model. A spread
-  sample over Europe is not better than the labels of one well-chosen zone.
+  0.462 and 0.526: second, fourth and third of the ten models. At k = 50 the models of zones 20 and 17 beat it in each
+  of the 3 draws (by 0.03 to 0.10); at k = 250 the best zone models are within draw noise of it. So the spread sample
+  is not clearly better for Europe as a whole than the labels of one arable zone, and at k = 50 it is worse than two of
+  them. Which zone does best is read off the test set here, so this shows that one consistent source can match the
+  spread sample, not which source to choose.
 - **Which crops travel.** Between climate groups the cereals lose most: barley by 0.18 to 0.23 F1, wheat by 0.13 to
   0.17, oats by 0.10 to 0.17. Within a group the loss per crop is 0.02 to 0.12. Grassland and forage legumes lose
   under every kind of transfer, the EU model included. Maize is the only crop the EU model gains.
@@ -90,16 +97,22 @@ three climate groups, so the blocks along the diagonal are transfers within a gr
 | cold → subtropical | 5 | 0.53 | 0.45 | 0.40 |
 | cold → temperate | 3 | 0.52 | 0.48 | 0.33 |
 
-- **Crossing a climate boundary doubles the loss,** at every k: from about 0.13 to about 0.25, or from about 0.06 to
-  about 0.12 in absolute Macro-F1.
+- **Crossing a climate boundary costs about 1.6 times the within-group loss.** The raw means (0.25 against 0.13) put
+  it near twice, but zone 24 sits in 16 of the 46 between-group pairs and in none of the within-group ones, and it is
+  the weakest zone both as source and as target. Without it, between-group pairs lose 0.19 to 0.22 (absolute drop
+  0.105 to 0.120) against 0.11 to 0.14 (0.056 to 0.072) within a group. Paired by source zone, the between-group loss
+  exceeds the within-group loss for 6 or 7 of the 8 sources (not for zone 12's model); paired by target zone, for 5
+  to 7 of 8 (`tables.md`). The U-Net at k = 10 gives the same ratio (0.33 against 0.22, 1.5 times).
 - **More labels do not shrink it.** The loss is about the same at k = 10 and k = 250, in both kinds of pair: what
   the source zone teaches the model stays specific to that zone, however many labels it has.
-- **Transfer is asymmetric.** Temperate models lose 0.11 to 0.18 in the subtropical zones; subtropical models lose
-  0.23 to 0.28 in the temperate ones.
+- **Transfer is asymmetric.** Temperate models lose 0.11 to 0.18 in the subtropical zones, about what subtropical
+  models lose among themselves (0.13 to 0.16). Subtropical models lose 0.23 to 0.28 in the temperate ones. Outside
+  zone 24, the boundary is costly mainly in the subtropical-to-temperate direction.
 - **The cold zone takes little from the temperate zones at small k.** Temperate models do as well as zone 24's own at
   k ≤ 50 (loss 0.01 and −0.07), because its own model is weak there; at k = 250 its own model pulls ahead (0.26).
-- **The EU model loses less than either kind of foreign model.** Its sample holds labels from the target zone, at
-  least 4 % of them.
+- **The EU model loses less than the average foreign model of either kind.** Its sample holds labels from the
+  target zone, at least 3.7 % of them. Single foreign models can do better: zones 17's and 20's lose 0.03 and 0.05
+  abroad at k = 50 and zone 13's 0.07 at k = 250, against the EU model's 0.09 and 0.10.
 
 ### TESSERA against the U-Net at k = 10
 
@@ -162,7 +175,8 @@ parcels per species that would give the same score.
   Germany, Slovakia). They are the three zones with the least grassland and the most cereals in their parcels (33 to
   38 % grassland, against 59 to 91 % elsewhere), and their own models score highest (0.56 to 0.69).
 - **Where a neighbour beats the home model,** the home model is weak or its zone is mixed: zones 12, 14 and 15 score
-  0.35 to 0.53 at home, and zone 21 spans 16 countries.
+  0.35 to 0.53 at home, and zone 21 spans 16 countries. Only zones 12 and 14 are clear cases (by 0.04 at k = 250); in
+  15 and 21 the margin is within draw noise.
 - **The zones that serve others well are not served well themselves.** Zones 13 and 17 lose 0.09 to 0.15 to their
   best neighbour, and the k\* there is below 10 to 31: a few local labels beat any foreign model.
 - k\* is unstable where the own curve is flat (zones 12, 14, 15, 21: the own model gains 0.03 to 0.05 from k = 50
@@ -214,7 +228,7 @@ and 250 are floors, since those fits did not train (appendix A1). The figure is 
 - **The foreign labels are worth few local ones.** Read off each zone's own curve, the EU model at k = 250 is worth
   18 to 211 local parcels per species. That is more than the 9 to 120 it draws from the zone in 8 of 9 zones, so
   foreign labels add something, but 200 or more foreign parcels add about as much as 9 to 90 local ones
-  (`figures_tessera_unet/kstar_home.png`, report of 17 December, section 4).
+  (`figures_tessera_unet/kstar_home.png`; report of 17 December, commit ab9e495, section 4).
 
 ### On all of Europe
 
@@ -233,16 +247,19 @@ and 250 are floors, since those fits did not train (appendix A1). The figure is 
 
 The other zone models (11, 12, 14) score below the EU model everywhere; all rows are in `tables.md`.
 
-- **The EU model is the best or near-best model for Europe as a whole only at k = 10.** At k = 50 and 250, zone 20's
-  model scores 0.064 and 0.019 above it on the pooled test set, and zone 17's and zone 13's models are ahead of it on
-  the mean over zones.
+- **The EU model ranks near the top, not first.** Of the ten models it is second, fourth and third on the pooled
+  test set (k = 10, 50, 250), and first, fourth and second on the mean over zones.
+- **At k = 50 two zone models beat it clearly.** Zone 20's and zone 17's models score above it on the pooled test set
+  in each of the 3 draws (by 0.03 to 0.10), and lead on the mean over zones too (zone 17 by 0.036). The EU model is
+  also least stable there (sd 0.026).
+- **At k = 250 the margins are within noise.** Zone 20's +0.019 on the pooled set and zone 13's +0.016 on the mean
+  over zones change sign between draws.
 - **The pooled score favours models that do well in zone 21,** which holds half the parcels: zone 20's model beats
-  zone 21's own there. On the mean over zones, which weighs each zone equally, the margins of the best zone models
-  over the EU model are smaller (0.036 at k = 50, 0.016 at k = 250) and change hands between zones 17 and 13.
-- **What it says about the EU sample.** A spread sample of k parcels per species from all of Europe holds about
-  the same information as k parcels from one arable zone (13, 17 or 20), and is less stable between draws at k = 50.
-  Labels spread thinly over many labelling schemes are not worth more than the same number from one consistent
-  source.
+  zone 21's own there.
+- **What it says about the EU sample.** At these budgets a spread sample over Europe is not clearly better for Europe
+  as a whole than k parcels per species from one arable zone (13, 17 or 20), and at k = 50 it is worse than two of
+  them. The best zone is picked here on the test set, so this shows that one consistent source can match the spread
+  sample, not which source to choose in advance.
 
 ## 4. Which crops travel
 
@@ -268,7 +285,8 @@ model minus its F1 under the target's own model. Only target zones where the cro
 ## Analysis
 
 **Q2, agro-climatic shift.** For the frozen TESSERA embedding, climate is the main line along which transfer fails.
-Inside a climate group a zone model keeps about 87 % of the target's own score; across groups about 75 %. The loss
+Inside a climate group a zone model keeps about 87 % of the target's own score; across groups about 80 % without
+the cold zone and 75 % with it. The loss
 does not shrink with more labels, so it is a property of the source zone, not of label scarcity: the head learns the
 crop calendars of its zone, and the embedding does not make those calendars interchangeable. The temperate zones
 behave almost as one domain. The cold zone is a domain of its own, both because of its climate and because it is
@@ -281,14 +299,15 @@ different the zone is (Spain's zone 13, Bulgaria's zone 17) and how national the
 
 **Both questions together.** The EU model sits between the own model and the foreign ones: it loses 0.04 to 0.10,
 against 0.11 to 0.14 for a neighbour in the same group and 0.23 to 0.27 for a model from another group. It is the
-safer choice for a zone with no labels of its own than any single foreign model taken at random. But it is not the
-best model for Europe: a model trained in one arable zone (20, 17 or 13) is as good or better on all of Europe's test
-parcels at k ≥ 50. What makes a source zone good is not its size (zone 21's pool is the largest, and its model loses 0.13 to 0.24
+safer choice for a zone with no labels of its own than a foreign model taken at random. It is not clearly the best
+model for Europe, though: at k = 50 two single-zone models (20, 17) beat it on all of Europe's test parcels in every
+draw, and at k = 250 the best zone models tie with it. What makes a source zone good is not its size (zone 21's pool is the largest, and its model loses 0.13 to 0.24
 abroad, about the average of the nine) but, it seems, a crop mix rich in arable classes and a consistent labelling scheme. That is a reading, not a
 tested cause.
 
-**For the paper.** Q2's core claim, that crossing a climate boundary costs about twice as much as staying inside one,
-holds at every budget for TESSERA and for the U-Net at k = 10. On the robustness promise the answer at k = 10 is
+**For the paper.** Q2's core claim, that crossing a climate boundary costs more than staying inside one, holds at
+every budget for TESSERA and for the U-Net at k = 10: about 1.6 times as much without the cold zone, twice with it,
+and paired by source zone in 6 or 7 of 8. On the robustness promise the answer at k = 10 is
 split: TESSERA keeps a larger share of its home score abroad, and more at the same home score, but it loses as much
 absolute Macro-F1 as the U-Net. Its advantage abroad is mostly its advantage at home. The larger budgets and the
 other GFMs need the rerun.
@@ -399,7 +418,7 @@ scored.
 
 Grassland weighs much more on overall accuracy than on Macro-F1, which is why the OA gaps in `tables.md` are larger:
 without grassland parcels, TESSERA's EU-minus-zone OA gap falls from −0.060, −0.089, −0.066 to +0.010, −0.041,
-−0.038 (report of 17 December, section 5).
+−0.038 (report of 17 December, commit ab9e495, section 5).
 
 ### A7. Runs
 

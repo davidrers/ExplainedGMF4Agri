@@ -150,10 +150,11 @@ and the U-Net with equal parcels per update is still open.
 **Outcome, cross-zone transfer and zone against EU** ([REPORT.md](REPORT.md), 18 December 2026). Every TESSERA zone
 model (k = 10, 50, 250) and every U-Net zone model (k = 10) was scored on all 9 zones, without a refit. TESSERA loses
 0.11 to 0.14 of the target zone's own score (decision 15) within a climate group and 0.23 to 0.27 between groups, at
-every k and in every draw; between the temperate zones only 0.06 to 0.10, and the cold zone 24 is apart both ways. In
-4 zones a neighbour's model beats the own one at k = 250. The EU model loses 0.04 to 0.10, less than any foreign
-zone model; but on the pooled EU test set a single arable zone's model (20, 17 or 13) does as well or better at
-k ≥ 50. Cereals are the most climate-bound crops, grassland and forage legumes lose under every transfer, maize
+every k and in every draw; without the cold zone 24, which lies only in between-group pairs, 0.19 to 0.22 (about 1.6
+times), and the contrast holds paired by source zone in 6 or 7 of 8. Between the temperate zones only 0.06 to 0.10.
+In 2 zones a neighbour's model clearly beats the own one at k = 250. The EU model loses 0.04 to 0.10, less than the
+average foreign zone model; on the pooled EU test set it ranks 2nd to 4th of ten, two single-zone models (20, 17) beat
+it in every draw at k = 50, and at k = 250 the best ones tie with it. Cereals are the most climate-bound crops, grassland and forage legumes lose under every transfer, maize
 travels. At k = 10 TESSERA keeps a larger share of its home score abroad than the U-Net (0.14 against 0.22 within,
 0.27 against 0.36 between) and more at the same home score, but loses as much absolute Macro-F1: its lead abroad is
 mostly its lead at home.
