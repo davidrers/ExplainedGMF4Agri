@@ -175,6 +175,22 @@ TESSERA's route uses, and fitted by `tessera_head.fit` with the same MLP, 32 par
 Every pool, k and draw (90 fits), into `results/2026-12-10_zone_eu_parcel_raw/`. On the zone pilot set: 0.05 s per
 chip to pool with 16 processes, 32 s per fit.
 
+*First outcome, 21 December 2026* (commit a8b7c6c; 90 fits, 162 scored cells, no failure; about 30 s per fit). TESSERA
+leads the raw bands in every pool, k and zone on average, the gap closing as labels grow. Mean parcel Macro-F1 over
+the 9 zones and 3 draws, last state:
+
+| k | zone model, raw / TESSERA | EU model, raw / TESSERA |
+|---|---|---|
+| 10 | 0.314 / 0.403 | 0.257 / 0.377 |
+| 50 | 0.388 / 0.457 | 0.310 / 0.403 |
+| 250 | 0.468 / 0.509 | 0.390 / 0.456 |
+
+Paired on the same draws, the raw bands win 3 of 81 zone-model cells (zone 11 at k = 250, zone 24 at k = 50) and none
+of 81 EU-model cells. Pooling Europe costs the raw bands more than TESSERA (zone minus EU 0.057, 0.077, 0.079 against
+0.026, 0.053, 0.053), so the embedding helps most where the climates are mixed. On Estonia (12-09, larger budgets) the
+two tied; here, at 10 to 250 parcels per species, they do not. The schedule favours neither: the state of lowest
+validation loss adds 0.007 to 0.014 to the raw bands and 0.009 to 0.015 to TESSERA, and leaves the ranking as it is.
+
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
 250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country
