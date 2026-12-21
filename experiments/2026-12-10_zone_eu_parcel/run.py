@@ -58,7 +58,25 @@ import draw as dr  # noqa: E402
 from gfm4agri.pipeline.config import (CONFIGS, arm_dirs, encode_batch_size, load_arm, load_experiment,  # noqa: E402
                                       load_machine, repo_relative, resolve_split)
 
-ROUTES = ("cache", "end_to_end", "raster")
+ROUTES = ("cache", "end_to_end", "raster", "stack")
+
+
+def load_arm_any(name: str, search: list[Path]) -> dict:
+    """An arm file: the core's ``load_arm`` for a backbone of the registry; a ``stack`` arm (the raw-band baseline,
+    which has no backbone) is read as it stands."""
+    import yaml
+
+    path = next((d / f"{name}.yaml" for d in search if (d / f"{name}.yaml").exists()), None)
+    if path is not None:
+        raw = yaml.safe_load(path.read_text())
+        if raw.get("route") == "stack":
+            return raw | {"_file": str(path)}
+    return load_arm(name, CONFIGS, search)
+
+
+def chipset_view(arms: dict) -> dict:
+    """The arms as the core's chip-set check sees them: a stack arm by the arm whose chip files it reads."""
+    return {a: ({"model": {"backbone": arm["reads"]}} if arm["route"] == "stack" else arm) for a, arm in arms.items()}
 ATTEMPTS = 3
 #: DataLoader failures that come from outside the fit: on the cluster a job's end clears the node's /dev/shm, which
 #: holds the batches the other jobs' loader workers hand over (four jobs of the first grid failed so, 11-12 Dec 2026)
@@ -501,8 +519,8 @@ def run(args) -> None:
 
     from gfm4agri.pipeline.runner import check_chipset
 
-    arms = {a: load_arm(a, CONFIGS, search) for a, _ in jobs}
-    problems = check_chipset(chips, split_dir, arms)
+    arms = {a: load_arm_any(a, search) for a, _ in jobs}
+    problems = check_chipset(chips, split_dir, chipset_view(arms))
     if problems:
         raise SystemExit("chip set check failed:\n  " + "\n  ".join(problems))
     for arm_name, pools in jobs:
@@ -565,6 +583,14 @@ def run(args) -> None:
             th.encode_pieces(backbone, chips, sorted(set(train_union) | set(val_union) | set(test_union)), feat_dir,
                              batch=encode_batch_size(arm, mach, args.machine), log=_say)
             pieces = th.Pieces(feat_dir)
+        elif arm["route"] == "stack":
+            import raw_bands as rb
+            import tessera_head as th
+
+            feat_dir = out_root / arm_name / "features"
+            rb.pool_pieces(chips, sorted(set(train_union) | set(val_union) | set(test_union)), feat_dir,
+                           workers=int(mach["num_workers"]), log=_say)
+            pieces = th.Pieces(feat_dir)
 
         for p, k, d in todo:
             cell = out_root / arm_name / p / tag(k, d)
@@ -577,6 +603,9 @@ def run(args) -> None:
                     if arm["route"] == "raster":
                         res = fit_tessera_cell(arm, exp, L, p, k, d, pieces, out=cell)
                         rule = "parcel-mean MLP on the frozen TESSERA v2 embedding (12-09)"
+                    elif arm["route"] == "stack":
+                        res = fit_tessera_cell(arm, exp, L, p, k, d, pieces, out=cell)
+                        rule = "parcel-mean MLP on the raw monthly S2 + S1 values (12-09's baseline)"
                     else:
                         res = fit_decoder_cell(arm, exp, L, p, k, d, root=root, cache_dir=cache_dir,
                                                scratch=scratch, out=cell, num_workers=int(mach["num_workers"]))

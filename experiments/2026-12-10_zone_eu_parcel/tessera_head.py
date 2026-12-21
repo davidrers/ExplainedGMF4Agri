@@ -135,12 +135,16 @@ class Pieces:
         ids, inv = np.unique(pid, return_inverse=True)
         sums = np.zeros((len(ids), self.sums.shape[1]))
         np.add.at(sums, inv, self.sums[sel].astype(np.float64))
-        nvalid = np.bincount(inv, weights=self.nvalid[sel], minlength=len(ids))
+        if self.nvalid.ndim == 2:                  # raw bands (raw_bands.py): a finite count per channel
+            nvalid = np.zeros((len(ids), self.nvalid.shape[1]))
+            np.add.at(nvalid, inv, self.nvalid[sel].astype(np.float64))
+        else:                                      # an embedding: pixels whose every dimension is finite
+            nvalid = np.bincount(inv, weights=self.nvalid[sel], minlength=len(ids))[:, None]
         npix = np.bincount(inv, weights=self.count[sel], minlength=len(ids)).astype(np.int64)
         ref = np.full(len(ids), -1, np.int64)
         ref[inv] = self.label[sel]
         with np.errstate(invalid="ignore", divide="ignore"):
-            x = (sums / nvalid[:, None]).astype(np.float32)
+            x = (sums / nvalid).astype(np.float32)
         return {"ids": ids, "X": x, "ref": ref, "npix": npix}
 
 

@@ -1,0 +1,8 @@
+# The raw-band baseline beside TESSERA (user, 21 December 2026): no encoder. The raw monthly S2 + S1 values of each
+# chip (12 months x (12 + 2) bands = 168, month-major, the U-Net baseline's inputs) averaged over the parcel and
+# classified by the parcel MLP TESSERA's arm uses, with the same fit (raw_bands.py, tessera_head.fit, the spec's
+# tessera_head settings). The 12-09 baseline (experiments/2026-12-09_parcel_classification, arm mlp_raw_s2s1).
+route: stack
+reads: unet_r18_scratch_s2s1   # the arm whose chip files it reads (_merged.tif, _s1rtc.tif), for the chip-set check
+model:
+  backbone: raw_s2s1

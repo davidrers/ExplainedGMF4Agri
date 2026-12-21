@@ -1,0 +1,14 @@
+# The raw-band baseline on the zone/EU grid (user, 21 December 2026): the parcel-mean MLP of TESSERA's arm on the raw
+# monthly S2 + S1 values instead of the TESSERA embedding (arms/mlp_raw_s2s1.yaml, raw_bands.py). Every pool, k and
+# draw of the first grid, the same draws, 32 parcels per update, 10,000 updates, the last state scored and the
+# validation-chosen state as the check: the fit is TESSERA's, only the input vector differs.
+name: 2026-12-10_zone_eu_parcel_raw
+workflow: zone_eu_parcel
+arms: [mlp_raw_s2s1]
+pools: ["11", "12", "13", "14", "15", "17", "20", "21", "24", "EU"]
+budgets_k: [10, 50, 250]
+draws: [0, 1, 2]
+updates: 10000
+val_every: 2000
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}

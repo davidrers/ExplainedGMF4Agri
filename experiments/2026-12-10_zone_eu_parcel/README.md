@@ -166,7 +166,14 @@ the full rerun went in instead: TerraMind, THOR, Prithvi and the U-Net, every po
 per update, 10,000 updates, into `results/2026-12-10_zone_eu_parcel_p32/`. One job per arm and pool (40 jobs, 4 days'
 limit), the EU jobs submitted first; with `largest_k_first` every job runs its k = 250 fits first, so the first
 results give the cost of the dearest cell. TESSERA's 90 fits of the first grid (32 parcels per update, 10,000 updates)
-stand as its arm. The raw-band baseline (the same parcel-mean MLP on the 168 raw S2 + S1 values) runs on the hub.
+stand as its arm.
+
+**The raw-band baseline** (`raw.yaml`, arm `arms/mlp_raw_s2s1.yaml`, `raw_bands.py`; user, 21 December 2026), on the
+hub. TESSERA's arm with the encoder taken out: each chip's raw monthly S2 + S1 values (168 channels, month-major, the
+U-Net's inputs) summed per parcel piece, each channel over its finite values as in 12-09, written to the chunk files
+TESSERA's route uses, and fitted by `tessera_head.fit` with the same MLP, 32 parcels per update and 10,000 updates.
+Every pool, k and draw (90 fits), into `results/2026-12-10_zone_eu_parcel_raw/`. On the zone pilot set: 0.05 s per
+chip to pool with 16 processes, 32 s per fit.
 
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
