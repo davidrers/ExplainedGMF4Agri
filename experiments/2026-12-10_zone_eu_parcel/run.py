@@ -190,6 +190,11 @@ def parse_jobs(exp: dict, entries: list[str] | None) -> list[tuple[str, list[str
 
 
 def fits_of(exp: dict, pools: list[str]) -> list[tuple[str, int, int]]:
+    """A job's fits in the order they run: per pool, draw by draw, k ascending; with ``largest_k_first`` in the spec,
+    the largest k of every draw first (k descending, then draw), so each job's first fit measures the costliest cell."""
+    if exp.get("largest_k_first"):
+        ks = sorted((int(k) for k in exp["budgets_k"]), reverse=True)
+        return [(p, k, int(d)) for p in pools for k in ks for d in exp["draws"]]
     return [(p, int(k), int(d)) for p in pools for d in exp["draws"] for k in exp["budgets_k"]]
 
 

@@ -76,3 +76,11 @@ def test_transient_loader_failures():
         assert run.transient(outer)
     assert not run.transient(RuntimeError("CUDA out of memory"))
     assert not run.transient(ValueError("a parcel carries two classes"))
+
+
+def test_fit_order():
+    exp = {"draws": [0, 1], "budgets_k": [10, 250]}
+    assert run.fits_of(exp, ["EU"]) == [("EU", 10, 0), ("EU", 250, 0), ("EU", 10, 1), ("EU", 250, 1)]
+    exp["largest_k_first"] = True
+    assert run.fits_of(exp, ["EU", "21"]) == [("EU", 250, 0), ("EU", 250, 1), ("EU", 10, 0), ("EU", 10, 1),
+                                              ("21", 250, 0), ("21", 250, 1), ("21", 10, 0), ("21", 10, 1)]

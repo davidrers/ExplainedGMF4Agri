@@ -161,6 +161,13 @@ k = 250, draw 0 (2,250 parcels in 2,439 training chips), into `results/2026-12-1
 `peak_gpu_gb` to the fit time and the training-loss history. `p32_pilot.yaml` checked the path on the hub
 (`EU_2021_zones9_mini`, U-Net and TerraMind, 60 updates).
 
+**The rerun** (`p32.yaml`, user, 21 December 2026). The timing test's four jobs were cancelled while still queued, and
+the full rerun went in instead: TerraMind, THOR, Prithvi and the U-Net, every pool, k and draw (360 fits), 32 parcels
+per update, 10,000 updates, into `results/2026-12-10_zone_eu_parcel_p32/`. One job per arm and pool (40 jobs, 4 days'
+limit), the EU jobs submitted first; with `largest_k_first` every job runs its k = 250 fits first, so the first
+results give the cost of the dearest cell. TESSERA's 90 fits of the first grid (32 parcels per update, 10,000 updates)
+stand as its arm. The raw-band baseline (the same parcel-mean MLP on the 168 raw S2 + S1 values) runs on the hub.
+
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
 250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country

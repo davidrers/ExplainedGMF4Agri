@@ -1,0 +1,19 @@
+# The rerun of the chip-based arms with parcels-first batches (user, 21 December 2026): TerraMind, THOR, Prithvi and
+# the U-Net, every pool, k and draw of the first grid, each update holding 32 drawn parcels as TESSERA's does
+# (parcel_task.ParcelBatchSampler; README, "Parcels-first batches"). TESSERA's 90 fits of the first grid already
+# train on 32 parcels per update for 10,000 updates and stand as its arm. Everything else as the grid: the draws,
+# 10,000 updates, the last state scored, the validation-chosen state as the check. Each job runs its pool's k = 250
+# fits first, so the first results also give the cost of the dearest cell (in place of p32_timing.yaml, cancelled in
+# the queue).
+name: 2026-12-10_zone_eu_parcel_p32
+workflow: zone_eu_parcel
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, unet_r18_scratch_s2s1]
+pools: ["11", "12", "13", "14", "15", "17", "20", "21", "24", "EU"]
+budgets_k: [10, 50, 250]
+draws: [0, 1, 2]
+updates: 10000
+val_every: 2000
+batch_parcels: 32
+largest_k_first: true
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}
