@@ -1,0 +1,13 @@
+# Path check of parcels-first batches on EU_2021_zones9_mini (hub): the U-Net and TerraMind, the EU model at k = 10,
+# a short schedule. Its scores mean nothing.
+name: 2026-12-10_zone_eu_parcel_p32pilot
+workflow: zone_eu_parcel
+arms: [unet_r18_scratch_s2s1, terramind_v1_large_s2s1]
+pools: ["EU"]
+budgets_k: [10]
+draws: [0]
+updates: 60
+val_every: 30
+batch_parcels: 32
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}

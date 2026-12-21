@@ -252,6 +252,21 @@ def _history(cell: Path) -> list[dict]:
     return out
 
 
+def parcel_sampler(L, keep: np.ndarray, chip_order: list[str], *, batch_size: int, seed: int):
+    """The parcels-first batches of a fit: its drawn parcels with training pixels, each with the positions in
+    ``chip_order`` (the training dataset's chips) of every training chip holding a piece of it."""
+    import parcel_task as pt
+
+    ids, _ = L.train_totals(keep)
+    pos = {c: i for i, c in enumerate(chip_order)}
+    t = L._train_cp[L._train_cp.parcel_id.isin(ids)]
+    missing = sorted(set(t.chip_id) - set(pos))
+    if missing:
+        raise ValueError(f"{len(missing)} training chips of drawn parcels are not in the dataset, e.g. {missing[:3]}")
+    by = t.groupby("parcel_id").chip_id.apply(lambda s: np.array(sorted({pos[c] for c in s}), np.int64))
+    return pt.ParcelBatchSampler(ids, [by[p] for p in ids], batch_size=batch_size, seed=seed)
+
+
 def fit_decoder_cell(arm: dict, exp: dict, L: Layout, pool: str, k: int, d: int, *, root: Path,
                      cache_dir: Path | None, scratch: Path, out: Path, num_workers: int) -> dict:
     import lightning.pytorch as pl
@@ -298,20 +313,30 @@ def fit_decoder_cell(arm: dict, exp: dict, L: Layout, pool: str, k: int, d: int,
                                      loss=m["loss"])
         accumulate = t.get("accumulate_grad_batches", 1)
     totals = L.train_totals(keep)
+    # parcels-first batches (spec ``batch_parcels``): a fixed number of drawn parcels per update, one update per batch
+    bp = exp.get("batch_parcels")
+    sampler = timer = None
+    if bp:
+        sampler = parcel_sampler(L, keep, pt.train_chip_ids(dm.train_dataset), batch_size=int(bp), seed=seed)
+        dm.batch_sampler = sampler
+        accumulate, effective = 1, sampler.batch_size
+        timer = pt.StepTimer()
     head = exp["head"]
     task = pt.ParcelTask(net, dm.class_names, lr=m["lr"], weight_decay=m["weight_decay"], hidden=head["hidden"],
                          dropout=head["dropout"], train_ids=totals[0], train_pixels=totals[1],
-                         eval_ids={"val": L.parcels_in(val), "test": np.zeros(0, np.int64)})
+                         eval_ids={"val": L.parcels_in(val), "test": np.zeros(0, np.int64)}, whole_parcels=bool(bp))
     n_params = int(sum(p.numel() for p in task.parameters() if p.requires_grad))
     _say(f"  {pool} {tag(k, d)}: {len(keep)} drawn parcels in {len(dm.train_dataset)} training chips; "
-         f"{len(dm.val_dataset)} validation chips; test zones {list(tests)}; trainable {n_params:,}")
+         f"{len(dm.val_dataset)} validation chips; test zones {list(tests)}; trainable {n_params:,}"
+         + (f"; {effective} parcels per update" if bp else f"; {effective} chips per update"))
     ckpt = pl.callbacks.ModelCheckpoint(dirpath=work / "ckpt", monitor="val/loss", mode="min", filename="val-best",
                                         save_weights_only=True)
     trainer = pl.Trainer(accelerator="auto", devices=1, precision=t["precision"], max_steps=int(exp["updates"]),
                          max_epochs=-1, val_check_interval=int(exp["val_every"]) * accumulate,
                          check_val_every_n_epoch=None, log_every_n_steps=50, accumulate_grad_batches=accumulate,
-                         callbacks=[ckpt], logger=pl.loggers.CSVLogger(out, name="logs"), default_root_dir=work,
-                         deterministic="warn", enable_progress_bar=False, num_sanity_val_steps=0)
+                         callbacks=[ckpt] + ([timer] if timer else []), logger=pl.loggers.CSVLogger(out, name="logs"),
+                         default_root_dir=work, deterministic="warn", enable_progress_bar=False,
+                         num_sanity_val_steps=0, use_distributed_sampler=not bp)
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
@@ -350,7 +375,13 @@ def fit_decoder_cell(arm: dict, exp: dict, L: Layout, pool: str, k: int, d: int,
         best_step = min(scored, key=lambda h: h["val_loss"])["step"]
     peak = torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0
     shutil.rmtree(work, ignore_errors=True)
-    return {"sets": sets, "prob_last": prob_last, "prob_val": prob_val, "rec": {
+    extra = {}
+    if bp:
+        cc = np.asarray(sampler.chip_counts, float)
+        extra = {"batch_unit": "parcels", "chips_per_update": {"mean": round(float(cc.mean()), 2),
+                                                               "max": int(cc.max()), "min": int(cc.min())},
+                 "timing": timer.summary()}
+    return {"sets": sets, "prob_last": prob_last, "prob_val": prob_val, "rec": extra | {
         "n_parcels": {"train_drawn": int(len(keep)), "train_with_pixels": int(len(totals[0])),
                       "val": int(len(task.eval_ids["val"]))},
         "chips": {"train": len(dm.train_dataset), "val": len(dm.val_dataset),
@@ -567,7 +598,8 @@ def run(args) -> None:
                                                                    "rule": "decision 18: spread, nested (draw.py)",
                                                                    "drawn": L.drawn_summary(keep)},
                    "schedule": {"updates": int(exp["updates"]), "val_every": int(exp["val_every"]),
-                                "scored": "last state; the validation-chosen state as the check"},
+                                "scored": "last state; the validation-chosen state as the check",
+                                "batch_parcels": exp.get("batch_parcels")},
                    "arm_config": {k_: v for k_, v in arm.items() if not k_.startswith("_")}, "head": exp["head"],
                    "chip_manifest_sha256": manifest_sha256(chips), **res["rec"], "tests": tests,
                    "test_fingerprints": {str(z): fingerprint(s["ids"], s["npix"]) for z, s in res["sets"].items()},

@@ -137,6 +137,30 @@ at k of 50 and more is therefore mostly a schedule artefact: it measures which f
 came from. Zone 21's own model (0.147) is unconverged too, so a fair comparison needs the same number of labelled
 parcels per update in every fit. TESSERA's head (32 parcels per update) converges in every cell and is not affected.
 
+**Parcels-first batches, 21 December 2026** (user: the same labelled parcels per update for every arm, option A).
+A spec's `batch_parcels: 32` makes every update of a chip-based arm hold 32 drawn parcels, as TESSERA's does:
+- **The batch** (`parcel_task.ParcelBatchSampler`, built by `run.parcel_sampler`): each pass shuffles the fit's drawn
+  parcels with a generator seeded by the draw and takes them 32 at a time, the last partial batch dropped, as
+  `tessera_head.fit` does. The update loads every training chip holding a piece of its 32 parcels (the chip table
+  says which; about 35 chips in the EU pool), each chip once.
+- **The mask** of each loaded chip keeps only those 32 parcels; other drawn parcels in the chip wait for their own
+  update.
+- **The loss**: the pieces of each parcel are joined into one mean over all its training pixels, and the loss is the
+  plain mean cross-entropy over the 32 parcels, the form of the validation and test passes and of TESSERA's loop
+  (the grid weighted each chip piece by its share of the parcel instead).
+- **One update per batch** (`accumulate_grad_batches` 1 for every arm, Prithvi's 2 included); the rest as the grid:
+  10,000 updates, the last state scored, the validation-chosen state as the check.
+- **Off by default**: the grid's specs have no `batch_parcels`, so their path is unchanged.
+- **Checks** (`test_parcel_batches.py`): every batch holds exactly its parcels and all their chips, each parcel at most
+  once a pass, seeded; on the zone pilot set, the loaded chips hold every labelled pixel of the targets, as the chip
+  table counts them; the training loss is the plain cross-entropy of the whole-parcel means.
+
+`p32_timing.yaml` is the timing test before a rerun: one fit per chip-based arm on the hardest cell, the EU model at
+k = 250, draw 0 (2,250 parcels in 2,439 training chips), into `results/2026-12-10_zone_eu_parcel_p32timing/`. Each
+`results.json` adds `chips_per_update` (mean, min, max), `timing` (seconds per update, the loader's share) and
+`peak_gpu_gb` to the fit time and the training-loss history. `p32_pilot.yaml` checked the path on the hub
+(`EU_2021_zones9_mini`, U-Net and TerraMind, 60 updates).
+
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
 250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country

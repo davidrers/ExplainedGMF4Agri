@@ -1,0 +1,18 @@
+# Timing test of parcels-first batches (user, 21 December 2026). Before a rerun of the chip-based arms with the same
+# labelled parcels per update as TESSERA (32), one fit per arm on the hardest cell: the EU model at k = 250, draw 0
+# (2,250 drawn parcels in 2,439 training chips). An update takes 32 drawn parcels and every training chip holding a
+# piece of them (about 35 chips), masks each chip to those parcels, and trains on their whole-parcel means
+# (parcel_task.py, ParcelBatchSampler). Everything else as the grid: 10,000 updates, last state scored, the
+# validation-chosen state as the check. It measures hours per fit, GPU memory, chips per update, the loader's share of
+# each update, and how early the training loss settles.
+name: 2026-12-10_zone_eu_parcel_p32timing
+workflow: zone_eu_parcel
+arms: [terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl, unet_r18_scratch_s2s1]
+pools: ["EU"]
+budgets_k: [250]
+draws: [0]
+updates: 10000
+val_every: 2000
+batch_parcels: 32              # drawn parcels per update, every arm (TESSERA's batch)
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}
