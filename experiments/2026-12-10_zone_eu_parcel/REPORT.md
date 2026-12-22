@@ -1,11 +1,21 @@
-# Cross-zone transfer and zone models against the EU model: report, 18 December 2026
+# Cross-zone transfer and zone models against the EU model: report, 22 December 2026
 
-TESSERA v2 at k = 10, 50 and 250 parcels per species, with the U-Net from scratch as the baseline at k = 10. This
-report replaces the one of 17 December 2026 (commit ab9e495), which covered the zone-against-EU question alone; its
-figures stay in `figures_tessera_unet/`, and the ones quoted here are in `figures_transfer/`.
+TESSERA v2 at k = 10, 50 and 250 parcels per species against its fair baseline, the raw bands under the same
+classifier and training. The report of 18 December (commit 94d939d) had the U-Net at k = 10 as its only baseline; this
+version adds the raw bands at every k (section 5) and the first fits of the corrected rerun of the other arms
+(section 6: 7 of 360 fits, TerraMind's EU model only). TESSERA's own results are unchanged. Figures: `figures_raw/` for
+the new sections, `figures_transfer/` and `figures_tessera_unet/` for the others.
 
 ## Answer
 
+- **TESSERA against the raw bands.** With everything but the input equal, TESSERA scores higher at every k: 0.406,
+  0.460 and 0.512 against 0.317, 0.391 and 0.470 for the zones' own models (k = 10, 50, 250), and 0.380, 0.407 and
+  0.460 against 0.259, 0.313 and 0.393 for the EU model. On the same draw and zone it is ahead in 79 of 81 own-model
+  comparisons and in all 81 of the EU model. The lead shrinks as labels grow. On average TESSERA with 50 parcels per
+  species does about as well as the raw bands with 250.
+- **TESSERA also transfers better.** Between climate groups it loses 0.23 to 0.27 of the target's own score, the raw
+  bands 0.41 to 0.42; within a group 0.11 to 0.14 against 0.18 to 0.21. At k = 50 and 250 the absolute drop is smaller
+  too (between groups 0.115 and 0.131 against 0.162 and 0.194). At k = 10 the absolute drops are close.
 - **Cross-zone transfer (Q2).** A TESSERA zone model used in another zone keeps most of its value when the two zones
   share a climate group, and loses more when they do not. The mean loss against the target zone's own model is 0.11
   to 0.14 within a group and 0.23 to 0.27 between groups (k = 10, 50, 250). Part of that gap is the cold zone 24,
@@ -31,13 +41,12 @@ figures stay in `figures_tessera_unet/`, and the ones quoted here are in `figure
 - **Which crops travel.** Between climate groups the cereals lose most: barley by 0.18 to 0.23 F1, wheat by 0.13 to
   0.17, oats by 0.10 to 0.17. Within a group the loss per crop is 0.02 to 0.12. Grassland and forage legumes lose
   under every kind of transfer, the EU model included. Maize is the only crop the EU model gains.
-- **TESSERA against the U-Net at k = 10.** Relative to its home score, TESSERA loses less abroad: 0.14 against 0.22
-  within a climate group, 0.27 against 0.36 between groups, and 0.04 against 0.22 for the EU model. At the same home
-  score its points lie 0.05 to 0.07 higher. In absolute Macro-F1 the two lose about as much (0.063 against 0.055
-  within a group), because TESSERA starts from a home score nearly twice as high (0.41 against 0.23). The U-Net shows
-  the same climate pattern. At k ≥ 50 the U-Net did not train, so the comparison stops at k = 10.
-- **How sure.** Three draws per cell and one test set, no interval yet. The within-against-between contrast holds in
-  each draw at every k (within 0.11 to 0.16, between 0.20 to 0.31), and 21 or 22 of the 26 within-group pairs lie
+- **The other arms are not ready.** The rerun with equal parcels per update has finished 7 of its 360 fits. It lifts
+  TerraMind's EU model from 0.096 to 0.201 at k = 50 and from 0.121 to 0.284 at k = 250, still below the raw bands
+  (0.313 and 0.393). THOR, Prithvi and the U-Net have no corrected fit yet. The U-Net numbers in this report come from
+  the first grid's schedule and hold at k = 10 only.
+- **How sure.** Three draws per cell and one test set, no interval yet. For TESSERA the within-against-between contrast
+  holds in each draw at every k (within 0.11 to 0.16, between 0.20 to 0.31), and 21 or 22 of the 26 within-group pairs lie
   below the between-group mean. A single cell of the matrix moves by 0.06 between draws (median range, up to 0.25),
   so the pattern is solid and single cells are not.
 
@@ -47,13 +56,13 @@ figures stay in `figures_tessera_unet/`, and the ones quoted here are in `figure
 |---|---|
 | Questions | **Q2:** how much does a zone model lose in another zone, within and between climate groups? **Q4:** does a model trained on its own zone's labels beat one trained on the same number of labels spread over all 9 zones? And how does each model do on all of Europe? (`docs/phase1/paper/transfer_plan.md`, section 0) |
 | Models | One per GAEZ zone (11, 12, 13, 14, 15, 17, 20, 21, 24), trained on its zone's pool. One EU model on all 9 pools together, ignoring zones and countries. Each at k = 10, 50 and 250 parcels per species (9 species), 3 nested draws spread evenly over the pool (`draw.py`); every model trains on the same parcels |
-| Arms | **TESSERA v2 Medium**, frozen, with 12-09's parcel-mean MLP (0.2 M trainable), at every k. **U-Net from scratch** (ResNet-18, S2 + S1, 15 M trainable, decoder features averaged per parcel) at k = 10 only: at k = 50 and 250 it did not train under the schedule (appendix A1). TerraMind, THOR and Prithvi wait for the rerun with equal parcels per update (README, convergence check) |
-| Training | 10,000 updates per fit, no validation label in the fit, the last state scored (decision 14) |
+| Arms | **TESSERA v2 Medium**, frozen, with 12-09's parcel-mean MLP (0.20 M trainable), at every k. **Raw bands** (baseline): the 168 monthly S2 + S1 values TESSERA's encoder and the U-Net also start from, averaged per parcel, under the same MLP (0.22 M), at every k. **U-Net from scratch** (ResNet-18, S2 + S1, 15 M trainable, decoder features averaged per parcel) at k = 10 only: at k = 50 and 250 it did not train under the first grid's schedule (appendix A1). TerraMind, THOR, Prithvi and the U-Net are being rerun (section 6) |
+| Training | 10,000 updates per fit, no validation label in the fit, the last state scored (decision 14). TESSERA, the raw bands and the rerun take 32 labelled parcels per update; the U-Net of the first grid took 4 chips, about 4 labelled parcels at k ≥ 50 |
 | Tests | Every zone model on all 9 zones' test sets: 9 at home, 72 across zones, per k and draw. The home scores and the EU model's are the grid's; the 72 cross-zone tests reload each zone model's stored last state, without a refit (`crosszone.py`, appendix A3) |
 | Score | Parcel Macro-F1 over the test zone's supported species (decision 11; zone 11 without rapeseed), parcel overall accuracy beside it. **Loss** (decision 15) = 1 − score in the target zone / the target zone's own model's score at the same k, on the means of the 3 draws, with the absolute drop beside it. Negative: the foreign model does better |
 | EU test set | All 9 zones' test parcels pooled (1,273,868; zone 21 holds half), Macro-F1 over the 9 species. Beside it, the mean of a model's 9 zone scores, each zone weighted equally |
 | Climate groups | GAEZ v5 classes: subtropical (11, 12, 13, 14, 15), temperate (17, 20, 21), cold (24). 26 zone pairs lie within a group, 46 between |
-| Figures | `report_transfer.py` writes `figures_transfer/` (figures, `scores.csv`, `tables.md`, where every number below comes from) |
+| Figures | `report_transfer.py` writes `figures_transfer/` (sections 1 to 4), `report_raw.py` writes `figures_raw/` (sections 5 and 6). Each holds its figures, `scores.csv` and `tables.md`, where the numbers come from |
 
 ## 1. The whole picture
 
@@ -115,6 +124,9 @@ three climate groups, so the blocks along the diagonal are transfers within a gr
   abroad at k = 50 and zone 13's 0.07 at k = 250, against the EU model's 0.09 and 0.10.
 
 ### TESSERA against the U-Net at k = 10
+
+This compares TESSERA with the U-Net of the first grid (4 chips per update). It will be replaced by the rerun; the
+comparison with the raw bands, at every k, is in section 5.
 
 ![Score abroad against home score, and the mean loss, for both arms at k = 10](figures_transfer/fig3_tessera_unet.png)
 
@@ -282,12 +294,99 @@ model minus its F1 under the target's own model. Only target zones where the cro
 - **Potatoes, dry pulses and oats are weak everywhere** (mean own-model F1 0.26 to 0.28 at k = 250), so their small
   changes say little.
 
+## 5. TESSERA against the raw bands
+
+The raw-band arm is TESSERA's arm with the encoder taken out: the same parcels, draws, classifier, 32 parcels per
+update and 10,000 updates. What separates the two is the frozen embedding.
+
+### In each zone
+
+![TESSERA and the raw bands in each zone, own and EU model, against k](figures_raw/fig1_curves.png)
+
+*How to read it.* One panel per zone: parcel Macro-F1 against k (log axis). Red is TESSERA, blue the raw bands; solid
+is the zone's own model, dashed the EU model on that zone. Bands are the range of the 3 draws.
+
+| Mean over the 9 zones | k = 10: TESSERA / raw | k = 50 | k = 250 |
+|---|---|---|---|
+| Zone's own model | 0.406 / 0.317 (+0.089) | 0.460 / 0.391 (+0.069) | 0.512 / 0.470 (+0.041) |
+| EU model | 0.380 / 0.259 (+0.120) | 0.407 / 0.313 (+0.094) | 0.460 / 0.393 (+0.067) |
+| Own minus EU, TESSERA | 0.026 | 0.053 | 0.052 |
+| Own minus EU, raw bands | 0.058 | 0.078 | 0.078 |
+
+- **TESSERA is ahead in nearly every comparison.** The raw bands win 2 of the 81 own-model comparisons, zone 11 at
+  k = 250 (+0.026) and zone 24 at k = 50 (+0.008), each in one draw, and none of the EU model's.
+- **The lead is a saving in labels.** TESSERA's own models at k = 10 match the raw bands at k = 50 (0.406 against
+  0.391), and at k = 50 they match them at k = 250 (0.460 against 0.470): about five times fewer labels. For the EU
+  model it is more: TESSERA at k = 50 (0.407) is above the raw bands at k = 250 (0.393).
+- **It narrows with k,** from 0.089 to 0.041. In zone 11 the two meet at k = 250 (0.375 and 0.374). On Estonia, at
+  larger budgets, they tied (`experiments/2026-12-09_parcel_classification`).
+- **Spreading the labels over Europe costs the raw bands more.** Their own models beat the EU model in all 9 zones at
+  every k, by 0.058 to 0.078, against 0.026 to 0.053 for TESSERA. So the answer to Q4 does not depend on the input;
+  its size does.
+- **At k = 10 the lead is largest for rapeseed** (+0.17 F1, own models), then grassland (+0.11), barley and maize
+  (+0.10). At k = 250 it is 0.02 to 0.06 for every crop.
+
+### Across zones
+
+![Mean loss and drop outside the zone, TESSERA and the raw bands, per k](figures_raw/fig2_transfer.png)
+
+*How to read it.* The top row is the loss relative to the target zone's own model of the same arm, the bottom row the
+same loss in Macro-F1. Lower is better.
+
+| Loss / drop | k = 10: TESSERA | raw | k = 50: TESSERA | raw | k = 250: TESSERA | raw |
+|---|---|---|---|---|---|---|
+| Within a group (26 pairs) | 0.14 / 0.063 | 0.21 / 0.072 | 0.11 / 0.056 | 0.18 / 0.076 | 0.13 / 0.072 | 0.20 / 0.100 |
+| Between groups (46 pairs) | 0.27 / 0.117 | 0.41 / 0.131 | 0.23 / 0.115 | 0.41 / 0.162 | 0.26 / 0.131 | 0.42 / 0.194 |
+| EU model (9 zones) | 0.04 / 0.026 | 0.17 / 0.058 | 0.09 / 0.053 | 0.19 / 0.078 | 0.10 / 0.052 | 0.16 / 0.078 |
+
+| Pairs where TESSERA loses less: relative / absolute | k = 10 | k = 50 | k = 250 |
+|---|---|---|---|
+| Within a group, of 26 | 20 / 14 | 20 / 16 | 21 / 20 |
+| Between groups, of 46 | 42 / 29 | 46 / 42 | 46 / 44 |
+| EU model, of 9 | 8 / 8 | 9 / 8 | 9 / 9 |
+
+- **At k ≥ 50 TESSERA is more robust in both senses.** Between climate groups it loses less than the raw bands in all
+  46 pairs in relative terms and in 42 and 44 of them in Macro-F1. At k = 10 the relative advantage is as clear, but
+  the absolute one is small (29 of 46 pairs).
+- **The lead therefore grows abroad.** At k = 250 TESSERA leads by 0.041 at home, 0.068 in another zone of the same
+  climate group and 0.104 in another group.
+- **More labels help the raw bands at home more than abroad.** From k = 10 to 250 their drop between groups rises from
+  0.131 to 0.194, while TESSERA's goes from 0.117 to 0.131.
+- **At the same home score TESSERA keeps more,** by 0.04 to 0.08 on the fitted lines at home scores of 0.3 to 0.6
+  (`tables.md`).
+- **Both show the climate boundary.** Without zone 24, between-group pairs lose 1.5 to 1.9 times the within-group loss
+  with the raw bands and 1.6 to 1.7 times with TESSERA. The embedding lowers the cost of crossing it and does not
+  remove it.
+
+## 6. The rerun of the other arms so far
+
+In the first grid an update of TerraMind, THOR, Prithvi and the U-Net held 4 chips, which at k ≥ 50 means about 4
+labelled parcels against TESSERA's 32, and their EU models did not train. The rerun gives every arm 32 labelled
+parcels per update for 10,000 updates (README, "Parcels-first batches"). On 22 December, 7 of its 360 fits are
+finished, all TerraMind's EU model.
+
+| TerraMind, EU model, mean over the 9 zones | draws | first grid | rerun | raw bands | TESSERA |
+|---|---|---|---|---|---|
+| k = 10 | 1 of 3 | 0.123 | 0.100 | 0.248 | 0.376 |
+| k = 50 | 3 of 3 | 0.096 | 0.201 | 0.313 | 0.407 |
+| k = 250 | 3 of 3 | 0.121 | 0.284 | 0.393 | 0.460 |
+
+All columns use the same draws, so the k = 10 row is draw 0 alone.
+
+- **The schedule was part of the problem at k ≥ 50:** with 32 parcels per update TerraMind's EU model scores more than
+  twice as high.
+- **It is not all of it.** TerraMind stays 0.11 below the raw bands at both budgets. It now fits its training parcels
+  (final training loss 0.00 to 0.08), and its validation loss is lowest at the first check, update 2,000, in all 7
+  fits, so more updates would not help it. A likely reason is size: it trains 53 M weights on 90 to 2,250 parcels,
+  against 0.2 M for the other two arms. That is a reading, not a tested cause.
+- **Nothing can be said yet** about TerraMind's zone models, its transfer, THOR, Prithvi or the U-Net.
+
 ## Analysis
 
 **Q2, agro-climatic shift.** For the frozen TESSERA embedding, climate is the main line along which transfer fails.
 Inside a climate group a zone model keeps about 87 % of the target's own score; across groups about 80 % without
 the cold zone and 75 % with it. The loss
-does not shrink with more labels, so it is a property of the source zone, not of label scarcity: the head learns the
+does not shrink with more labels, with TESSERA or with the raw bands, so it is a property of the source zone, not of label scarcity: the head learns the
 crop calendars of its zone, and the embedding does not make those calendars interchangeable. The temperate zones
 behave almost as one domain. The cold zone is a domain of its own, both because of its climate and because it is
 almost all grassland.
@@ -295,7 +394,8 @@ almost all grassland.
 **Q4, label scope.** A model trained on its own zone's k parcels per species beats one trained on k parcels per
 species spread over Europe, by about 0.05 Macro-F1 at k ≥ 50, with the largest losses in small, single-country zones.
 Most of that is dilution: a small zone gets 9 to 14 of the EU sample's 250 parcels per species. The rest is how
-different the zone is (Spain's zone 13, Bulgaria's zone 17) and how national the class is (grassland, forage legumes).
+different the zone is (Spain's zone 13, Bulgaria's zone 17) and how national the class is (grassland, forage legumes). The raw bands give the same answer with a larger gap (0.058 to 0.078),
+so it does not hinge on the embedding.
 
 **Both questions together.** The EU model sits between the own model and the foreign ones: it loses 0.04 to 0.10,
 against 0.11 to 0.14 for a neighbour in the same group and 0.23 to 0.27 for a model from another group. It is the
@@ -305,19 +405,26 @@ draw, and at k = 250 the best zone models tie with it. What makes a source zone 
 abroad, about the average of the nine) but, it seems, a crop mix rich in arable classes and a consistent labelling scheme. That is a reading, not a
 tested cause.
 
-**For the paper.** Q2's core claim, that crossing a climate boundary costs more than staying inside one, holds at
-every budget for TESSERA and for the U-Net at k = 10: about 1.6 times as much without the cold zone, twice with it,
-and paired by source zone in 6 or 7 of 8. On the robustness promise the answer at k = 10 is
-split: TESSERA keeps a larger share of its home score abroad, and more at the same home score, but it loses as much
-absolute Macro-F1 as the U-Net. Its advantage abroad is mostly its advantage at home. The larger budgets and the
-other GFMs need the rerun.
+**What the embedding adds.** Two things, on the evidence against the raw bands. It saves labels: about five times
+fewer for the same score at home. And it makes a model less tied to the place it was trained in: the smaller loss
+abroad holds in relative terms at every k, and in absolute Macro-F1 clearly from k = 50. The comparison isolates the
+frozen encoder, because the classifier, parcels and training are the same.
+
+**For the paper.** Q2's core claim, that crossing a climate boundary costs more than staying inside one, holds at every
+budget for TESSERA and for the raw bands, and for the U-Net at k = 10: about 1.5 to 1.9 times as much without the cold
+zone. Both of the plan's promises, label efficiency and robustness, now hold for TESSERA against a baseline trained the
+same way, with one limit: at k = 10 the robustness is mostly relative. The report of 18 December called robustness
+relative only, from the U-Net at k = 10. The raw bands agree at that budget and show more at the larger ones. Whether
+other GFMs share this needs the rerun.
 
 ## Caveats
 
-- **One GFM.** Only TESSERA is reported at every k. TerraMind, THOR and Prithvi wait for the rerun with equal labelled
-  parcels per update; their EU models did not train under the grid's schedule (README, convergence check).
+- **One GFM.** Only TESSERA is complete, so nothing here is about GFMs in general. TerraMind has 7 corrected fits, THOR
+  and Prithvi none (section 6).
+- **The raw-band baseline has no spatial context.** It sees parcel means only. A network that reads texture and
+  surroundings, the U-Net, still has to be compared fairly at k ≥ 50.
 - **The U-Net only at k = 10.** At k ≥ 50 its fits did not converge (appendix A1), so its scores there are floors and
-  its losses ratios of floors.
+  its losses ratios of floors. Its k = 10 scores come from the same schedule and will be replaced.
 - **Three draws, one test set.** No interval for test sampling yet. A block bootstrap over the test blocks, on the
   stored predictions, would give one without a refit.
 - **The loss divides by the own model's score.** Where that score is low (zone 24 at 0.20 to 0.32, zone 11 at 0.30
@@ -335,14 +442,15 @@ other GFMs need the rerun.
 
 1. **Intervals:** a block bootstrap over each zone's test blocks for the matrix, the within-against-between contrast and
    the EU test set.
-2. **The rerun decision,** still open: TerraMind, THOR, Prithvi and the U-Net with about 12 labelled parcels per
-   update, zone and EU models at every k (about 5 to 7 days on the cluster). It is needed for Q2's GFM-against-U-Net
-   claim at k ≥ 50 and for the other GFMs. Their cross-zone tests would then run from the stored states as here.
+2. **The rerun,** running on the cluster: TerraMind, THOR, Prithvi and the U-Net with 32 labelled parcels per update,
+   zone and EU models at every k (360 fits). The estimate is 17 to 23 days on two GPUs, before the loader speed-up of
+   22 December has been timed. Their cross-zone tests then run from the stored states as here, and sections 2, 5 and 6
+   become one comparison of all arms.
 3. **What makes a good source zone:** the crop mix and labelling scheme reading above could be tested by refitting
    zone 21's model on its arable-rich countries only, or by scoring with grassland left out.
 4. **Equal total labels:** the EU model at 9k parcels per species against the zone models at k (minutes for TESSERA).
 
-An entry in `pipeline.md` section 11 can be proposed once the rerun question is settled.
+An entry in `pipeline.md` section 11 can be proposed once the rerun is complete.
 
 ## Appendix
 
@@ -354,10 +462,12 @@ An entry in `pipeline.md` section 11 can be proposed once the rerun question is 
 |---|---|---|---|
 | TESSERA, zone models | 0.001 | 0.007 | 0.055 |
 | TESSERA, EU model | 0.000 | 0.008 | 0.056 |
+| Raw bands, zone models | 0.001 | 0.012 | 0.097 |
+| Raw bands, EU model | 0.006 | 0.010 | 0.107 |
 | U-Net, zone models | 0.61 | 1.33 | 1.41 |
 | U-Net, EU model | 0.40 | 1.66 | 1.82 |
 
-TESSERA fits every training set. The U-Net trains at k = 10 (loss 0.27 to 0.82 in eight zone pools and the EU pool,
+TESSERA and the raw bands fit every training set (the figure shows TESSERA and the U-Net). The U-Net trains at k = 10 (loss 0.27 to 0.82 in eight zone pools and the EU pool,
 1.04 in zone 11) and stalls at k ≥ 50, where an update of 4 chips sees about 4 labelled parcels; its
 validation-chosen state falls at update 8,000 to 10,000, so it was still learning when stopped.
 
@@ -370,6 +480,9 @@ validation-chosen state falls at update 8,000 to 10,000, so it was still learnin
 | TESSERA | +0.009 | +0.015 | +0.011 | 2,000 at every k |
 | U-Net | −0.016 | −0.002 | +0.012 | 3,999 / 9,999 / 7,999 |
 
+The raw bands gain about as much from the validation-chosen state (+0.007, +0.010 and +0.014, over all 9 species), so
+the choice of state does not affect section 5.
+
 On the validation-chosen state TESSERA's EU-minus-zone gap is −0.018, −0.035 and −0.052 (k = 10, 50, 250), against
 −0.026, −0.053 and −0.052 on the last state: same sign, slightly smaller at k ≤ 50.
 
@@ -377,7 +490,7 @@ On the validation-chosen state TESSERA's EU-minus-zone gap is −0.018, −0.035
 
 `crosszone.py` reloads each zone model's last state, stored in float16, and predicts all 9 zones. On the home zone
 it gives the same class as the grid on at least 99.97 % of the parcels for TESSERA (at most 93 of a zone's parcels
-change in one fit) and 99.91 % for the U-Net (at most 276 of zone 21's 640,001). The home scores in this report are
+change in one fit), 99.96 % for the raw bands and 99.91 % for the U-Net (at most 276 of zone 21's 640,001). The home scores in this report are
 the grid's; the 72 cross-zone tests per k and draw come from the reloaded states. A first U-Net pass agreed on only
 11 % of the home parcels: the core datamodule normalises the image in a hook that runs only under a Lightning
 trainer, and the pass ran without one. It was discarded, and the check now runs on each home zone as soon as it is
@@ -426,3 +539,8 @@ The grid: UT HPC cluster, `itc-gpu`, 10 to 13 December 2026 (README). TESSERA in
 43,528 chips; U-Net in 5 jobs plus 3 reruns of 52 fits after a node's shared-memory failure. The cross-zone tests:
 the JupyterHub, 18 December 2026, `crosszone.py`; TESSERA's 81 zone models in 2.6 min on the stored features, the
 U-Net's 27 zone models at k = 10 in 39 min on the RTX A4000, each test chip read once and passed through all 27.
+
+The raw bands: the JupyterHub, 21 December 2026 (`raw.yaml`), 90 fits of about 30 s; their 81 zone models on every zone,
+22 December, in 3.4 min. The rerun (`p32.yaml`): UT HPC, jobs 908418 to 908457 since 21 December; the 7 fits of section
+6 took 1.1 to 1.3 h at k = 250 and 50 and 2.4 h at k = 10. The loader change for the jobs still waiting leaves every
+batch and loss of a fit as it was (README, "Long loader rounds").

@@ -197,11 +197,19 @@ the 9 zones and 3 draws, last state:
 | 50 | 0.388 / 0.457 | 0.310 / 0.403 |
 | 250 | 0.468 / 0.509 | 0.390 / 0.456 |
 
+These scores average all 9 species in every zone; REPORT.md leaves out species a zone does not support (rapeseed in zone
+11), which moves them by up to 0.004 and one comparison.
+
 Paired on the same draws, the raw bands win 3 of 81 zone-model cells (zone 11 at k = 250, zone 24 at k = 50) and none
 of 81 EU-model cells. Pooling Europe costs the raw bands more than TESSERA (zone minus EU 0.057, 0.077, 0.079 against
 0.026, 0.053, 0.053), so the embedding helps most where the climates are mixed. On Estonia (12-09, larger budgets) the
 two tied; here, at 10 to 250 parcels per species, they do not. The schedule favours neither: the state of lowest
 validation loss adds 0.007 to 0.014 to the raw bands and 0.009 to 0.015 to TESSERA, and leaves the ranking as it is.
+
+*Across zones, 22 December 2026* (`crosszone.py --arm mlp_raw_s2s1 -e raw.yaml`, `report_raw.py`, `figures_raw/`; no
+refit). TESSERA loses less abroad than the raw bands: 0.23 to 0.27 of the home score against 0.41 to 0.42 between
+climate groups, 0.11 to 0.14 against 0.18 to 0.21 within one; from k = 50 in absolute Macro-F1 too. REPORT.md, sections
+5 and 6 (the rerun's first 7 fits).
 
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and

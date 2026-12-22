@@ -2,6 +2,8 @@
 
     poetry run python experiments/2026-12-10_zone_eu_parcel/crosszone.py --chips data/eurocrops_chips/EU_2021_zones9 \
         --arm tessera_v2_medium
+    poetry run python experiments/2026-12-10_zone_eu_parcel/crosszone.py --chips data/eurocrops_chips/EU_2021_zones9 \
+        --arm mlp_raw_s2s1 -e experiments/2026-12-10_zone_eu_parcel/raw.yaml
 
 The grid tested each zone model on its own zone only, and the EU model on every zone. This script reloads each zone
 model's last state (``last_state.pt``, kept for this) and predicts every zone's test parcels, its home zone included,
@@ -9,6 +11,7 @@ without a refit:
 
 * **TESSERA v2:** the parcel head on the pooled frozen embedding of ``<arm>/features/`` (every test chip is there),
   standardised with the statistics stored beside the state.
+* **The raw-band MLP** (22 December 2026) goes the same way: the same head on its pooled raw bands.
 * **The home zone is scored again** and set against the stored predictions: the state is kept in float16, so a few
   parcels may change class, and the check reports how many (at most 0.03 % of a zone's parcels in the TESSERA pass
   of 18 December 2026). The report keeps the grid's home scores, so they match the earlier report.
@@ -199,7 +202,7 @@ def _write(cell: Path, out: Path, sets: dict, prob: dict, prov: dict) -> dict:
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--chips", required=True)
-    p.add_argument("--arm", required=True, choices=["tessera_v2_medium", "unet_r18_scratch_s2s1"])
+    p.add_argument("--arm", required=True, choices=["tessera_v2_medium", "mlp_raw_s2s1", "unet_r18_scratch_s2s1"])
     p.add_argument("--k", type=int, nargs="*", help="budgets to score (default: all); the U-Net is scored at k = 10")
     p.add_argument("--batch", type=int, default=8, help="U-Net: test chips per batch")
     p.add_argument("--workers", type=int, default=16, help="U-Net: data loader workers")
@@ -218,7 +221,7 @@ def main(argv=None) -> None:
             "split": split_dir.name, "draws_sha256": L.draws_sha256, "git_commit": _git("rev-parse", "HEAD"),
             "git_dirty": bool(_git("status", "--porcelain")), "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
     t0 = time.time()
-    if args.arm == "tessera_v2_medium":
+    if args.arm in ("tessera_v2_medium", "mlp_raw_s2s1"):
         rows = score_tessera(args, exp, L, src, out, prov)
     else:
         rows = score_unet(args, exp, L, chips, split_dir, src, out, prov)
