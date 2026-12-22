@@ -14,6 +14,8 @@ draws: [0, 1, 2]
 updates: 10000
 val_every: 2000
 batch_parcels: 32
+updates_per_round: 500   # speed only, from 22 December 2026: same batches, the loader restarts every 500 updates
+prefetch_batches: 1      # per loader worker; two would be 73 GB of a node's 126 GB shared memory for Prithvi
 largest_k_first: true
 head: {hidden: [512, 256], dropout: 0.2}
 tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}

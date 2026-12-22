@@ -37,6 +37,14 @@ them. Each chip's mask keeps only that update's parcels (:func:`restrict`), so o
 wait for their own update. The pieces of a parcel are then joined into one whole-parcel mean
 (:func:`whole_parcel_means`) and the loss is the plain mean cross-entropy over the update's parcels, the form of the
 validation and test passes and of TESSERA's loop.
+
+**Long rounds** (a spec's ``updates_per_round`` and ``prefetch_batches``, added 22 December 2026; speed only). The
+loader hands batch j of a round to worker j mod W and drains at the round's end, so with one pass per round a fit of
+90 parcels (2 batches a pass) kept 2 of 16 workers busy and restarted every 2 updates: 2.4 h against 1.1 h at k = 250.
+A round of many passes keeps every worker busy. The parcels and chips of each update come from the sampler and stay as
+they were, but the random flip of each chip came from its worker's generator and would change with the worker, so the
+sampler draws it instead, from the same worker streams a one-pass round would use (:func:`worker_generators`). A fit
+therefore sees the same tensors in the same order either way; ``test_parcel_batches.py`` compares them.
 """
 
 from __future__ import annotations
@@ -408,6 +416,31 @@ def restrict(mask, parcels, targets, ignore_index: int):
     return np.where(np.isin(parcels, np.asarray(targets, np.int64)), mask, ignore_index)
 
 
+def worker_generators(num_workers: int) -> list[torch.Generator]:
+    """The PyTorch generators the workers of a DataLoader created right now would start from.
+
+    Called where the loader calls ``iter`` on its batch sampler, just before it draws its base seed from the default
+    generator: the same draw is made here and undone. ``seed_everything(workers=True)`` makes Lightning reseed each
+    worker, which is followed too.
+    """
+    import os
+
+    from lightning.fabric.utilities.seed import pl_worker_init_function
+    from lightning.pytorch.utilities.seed import isolate_rng
+
+    out = []
+    with isolate_rng():            # the GPU's generator too: manual_seed resets it, and dropout draws from it
+        base = int(torch.empty((), dtype=torch.int64).random_().item())
+        for w in range(num_workers):
+            torch.manual_seed(base + w)
+            if int(os.environ.get("PL_SEED_WORKERS", 0)):
+                pl_worker_init_function(w, rank=0)
+            g = torch.Generator()
+            g.set_state(torch.get_rng_state())
+            out.append(g)
+    return out
+
+
 class ParcelBatchSampler:
     """Parcels-first batches: each yields ``[(chip index, targets), ...]`` for ``batch_size`` drawn parcels.
 
@@ -415,6 +448,9 @@ class ParcelBatchSampler:
     once from ``seed`` and takes them ``batch_size`` at a time, the last partial batch dropped, as ``tessera_head.fit``
     does; a batch is every chip holding a piece of its parcels, each chip once, and every item carries the batch's
     parcels so that the dataset masks the chip to them. ``chip_counts`` records the chips of every batch yielded.
+
+    One iteration is one pass, or, after :meth:`long_rounds`, several passes on end; items then also carry the index
+    of the chip's random flip, ``(chip index, targets, variant)``.
     """
 
     def __init__(self, parcel_ids: np.ndarray, chips: list[np.ndarray], *, batch_size: int, seed: int) -> None:
@@ -427,19 +463,44 @@ class ParcelBatchSampler:
             raise ValueError(f"{len(self.parcel_ids)} training parcels: batch norm needs two")
         self.gen = torch.Generator().manual_seed(int(seed))
         self.chip_counts: list[int] = []
+        self.passes, self.num_workers, self.n_variants = 1, 0, 0
+        self._streams: list[torch.Generator] | None = None
 
-    def __len__(self) -> int:
+    def long_rounds(self, updates: int, *, num_workers: int, n_variants: int) -> None:
+        """Rounds of whole passes, at least ``updates`` updates long, for a loader of ``num_workers`` workers over a
+        dataset drawing one of ``n_variants`` flips per chip (1 or less: none drawn)."""
+        if num_workers < 1:
+            raise ValueError("long rounds are for a loader with workers")
+        self.passes = max(1, -(-int(updates) // self.per_pass))
+        self.num_workers, self.n_variants = int(num_workers), int(n_variants)
+
+    @property
+    def per_pass(self) -> int:
         return len(self.parcel_ids) // self.batch_size
 
+    def __len__(self) -> int:
+        return self.passes * self.per_pass
+
     def __iter__(self):
+        # not a generator function: the worker streams must be read at the call, before the loader draws its base seed
+        if self.n_variants > 1 and self._streams is None:
+            self._streams = worker_generators(self.num_workers)
+        return self._batches()
+
+    def _batches(self):
         n, bs = len(self.parcel_ids), self.batch_size
-        perm = torch.randperm(n, generator=self.gen).numpy()
-        for i in range(0, n - bs + 1, bs):
-            sel = perm[i:i + bs]
-            targets = tuple(sorted(int(p) for p in self.parcel_ids[sel]))
-            chips = np.unique(np.concatenate([self.chips[j] for j in sel]))
-            self.chip_counts.append(len(chips))
-            yield [(int(c), targets) for c in chips]
+        for _ in range(self.passes):
+            perm = torch.randperm(n, generator=self.gen).numpy()
+            for j, i in enumerate(range(0, n - bs + 1, bs)):
+                sel = perm[i:i + bs]
+                targets = tuple(sorted(int(p) for p in self.parcel_ids[sel]))
+                chips = np.unique(np.concatenate([self.chips[q] for q in sel]))
+                self.chip_counts.append(len(chips))
+                if self._streams is None:
+                    yield [(int(c), targets) for c in chips]
+                else:
+                    g = self._streams[j % self.num_workers]
+                    yield [(int(c), targets, int(torch.randint(self.n_variants, (), generator=g))) for c in chips]
 
 
 def train_chip_ids(ds) -> list[str]:
@@ -449,8 +510,16 @@ def train_chip_ids(ds) -> list[str]:
     return [Path(str(f)).name[: -len(MASK_SUFFIX)] for f in ds.segmentation_mask_files]
 
 
+def n_flips(ds) -> int:
+    """How many symmetries a training dataset draws from per chip, for either data path."""
+    if hasattr(ds, "variants"):
+        return len(ds.variants)
+    return len(AUGMENT_SYMMETRIES) if ds.d4 else 1
+
+
 def _unpack(index):
-    return index if isinstance(index, tuple) else (index, None)
+    """(chip, target parcels or None, flip index or None) of a dataset index."""
+    return (*index, None)[:3] if isinstance(index, tuple) else (index, None, None)
 
 
 class ParcelCachedDataset(CachedFeatureDataset):
@@ -460,11 +529,12 @@ class ParcelCachedDataset(CachedFeatureDataset):
     """
 
     def __getitem__(self, index) -> dict:
-        i, targets = _unpack(index)
+        i, targets, v = _unpack(index)
         cid = self.chip_ids[i]
         # As the core: one of the cached variants drawn from PyTorch's generator, the identity for evaluation.
-        k, flip = (self.variants[int(torch.randint(len(self.variants), ()).item())]
-                   if len(self.variants) > 1 else self.variants[0])
+        if v is None:
+            v = int(torch.randint(len(self.variants), ()).item()) if len(self.variants) > 1 else 0
+        k, flip = self.variants[v]
         vdir = self.cache_dir / variant_name(k, flip)
         feats = [np.load(vdir / f"layer_{layer:02d}" / f"{cid}{EMB_SUFFIX}") for layer in range(self.n_layers)]
         mask = _read_int(str(self.label_dir / f"{cid}{MASK_SUFFIX}"))
@@ -479,15 +549,16 @@ class ParcelCachedDataset(CachedFeatureDataset):
                 "filename": cid}
 
 
-def _persistent_loader(ds, batch_size: int, num_workers: int, collate_fn=None, batch_sampler=None):
+def _persistent_loader(ds, batch_size: int, num_workers: int, collate_fn=None, batch_sampler=None,
+                       prefetch: int = 1):
     from torch.utils.data import DataLoader
 
     kw = {"collate_fn": collate_fn} if collate_fn is not None else {}
     if batch_sampler is not None:
-        # a parcels-first batch is ~35 chips (about 1.2 GB for the U-Net's 168-band stack): one batch in flight per
-        # worker, not PyTorch's two, keeps 16 workers near 20 GB of shared memory
+        # a parcels-first batch is ~35 chips (about 1.2 GB for the U-Net's 168-band stack): each batch in flight per
+        # worker takes about 20 GB of shared memory over 16 workers (the spec's ``prefetch_batches``, default one)
         if num_workers > 0:
-            kw["prefetch_factor"] = 1
+            kw["prefetch_factor"] = int(prefetch)
         return DataLoader(ds, batch_sampler=batch_sampler, num_workers=num_workers,
                           persistent_workers=num_workers > 0, **kw)
     return DataLoader(ds, batch_size=batch_size, shuffle=True, num_workers=num_workers,
@@ -499,10 +570,11 @@ class ParcelCachedDataModule(CachedFeatureDataModule):
 
     #: a :class:`ParcelBatchSampler` for parcels-first batches, else ``None`` (batches of ``batch_size`` chips)
     batch_sampler = None
+    prefetch = 1
 
     def train_dataloader(self):
         return _persistent_loader(self.train_dataset, self.batch_size, self.num_workers,
-                                  batch_sampler=self.batch_sampler)
+                                  batch_sampler=self.batch_sampler, prefetch=self.prefetch)
 
     def _dataset(self, split: str, train: bool) -> ParcelCachedDataset:
         variants = ([(int(v[1]), v.endswith("f")) for v in self.train_variants] if train else [IDENTITY])
@@ -523,7 +595,7 @@ class ParcelSegDataset(SparseParcelSegmentationDataset):
     d4: bool = False
 
     def __getitem__(self, index) -> dict:
-        index, targets = _unpack(index)
+        index, targets, v = _unpack(index)
         item = super().__getitem__(index)
         mf = str(self.segmentation_mask_files[index])
         parcels = torch.from_numpy(_read_int(mf[: -len(MASK_SUFFIX)] + PARCELS_SUFFIX))
@@ -531,7 +603,7 @@ class ParcelSegDataset(SparseParcelSegmentationDataset):
         if targets is not None:
             mask = restrict(mask, parcels, targets, int(getattr(self, "no_label_replace", -1)))
         if self.d4:
-            k, flip = AUGMENT_SYMMETRIES[int(torch.randint(len(AUGMENT_SYMMETRIES), ()).item())]
+            k, flip = AUGMENT_SYMMETRIES[int(torch.randint(len(AUGMENT_SYMMETRIES), ()).item()) if v is None else v]
             item["image"] = d4_torch(item["image"], k, flip).contiguous()
             mask, parcels = d4_torch(mask, k, flip), d4_torch(parcels, k, flip)
         item["mask"], item["parcels"] = mask.contiguous(), parcels.contiguous()
@@ -553,10 +625,11 @@ class ParcelSegDataModule(EuroCropsSegDataModule):
 
     #: a :class:`ParcelBatchSampler` for parcels-first batches, else ``None`` (batches of ``batch_size`` chips)
     batch_sampler = None
+    prefetch = 1
 
     def train_dataloader(self):
         return _persistent_loader(self.train_dataset, self.batch_size, self.num_workers, self.collate_fn,
-                                  batch_sampler=self.batch_sampler)
+                                  batch_sampler=self.batch_sampler, prefetch=self.prefetch)
 
 
 class StepTimer(pl.Callback):

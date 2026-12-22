@@ -168,6 +168,18 @@ limit), the EU jobs submitted first; with `largest_k_first` every job runs its k
 results give the cost of the dearest cell. TESSERA's 90 fits of the first grid (32 parcels per update, 10,000 updates)
 stand as its arm.
 
+**Long loader rounds, 22 December 2026** (user; speed only, `updates_per_round: 500` in `p32.yaml`). The first seven
+fits (TerraMind, EU) took 1.1 to 1.3 h at k = 250 and 50 and 2.4 h at k = 10, waiting for the loader 70 to 87 % of the
+time. The loader restarted after each pass over the parcels and gives batch j of a pass to worker j, so at k = 10
+(2 batches a pass) 2 of its 16 workers did all the work. It now restarts every 500 updates. The parcels, chips and
+random flips of every update stay the same: the flips came from each worker's generator, so the sampler now draws them
+from those same streams. `check_rounds.py` runs one short fit both ways through Lightning: every batch, training loss
+and validation loss is equal to the last digit, as they are between two runs of the old loader. A first version was
+not: reading the worker streams reset the GPU generator that dropout draws from; that is fixed and has its own test.
+Preparing two batches ahead per worker was dropped: two Prithvi jobs on one node would need about 146 GB of its 126 GB
+of shared memory. The training-loss history now has one value per 500 updates instead of one per pass. The TerraMind
+EU job (908418) ran with the old loader.
+
 **The raw-band baseline** (`raw.yaml`, arm `arms/mlp_raw_s2s1.yaml`, `raw_bands.py`; user, 21 December 2026), on the
 hub. TESSERA's arm with the encoder taken out: each chip's raw monthly S2 + S1 values (168 channels, month-major, the
 U-Net's inputs) summed per parcel piece, each channel over its finite values as in 12-09, written to the chunk files

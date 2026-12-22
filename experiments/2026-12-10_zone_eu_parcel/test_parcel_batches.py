@@ -216,3 +216,88 @@ def test_parcel_sampler_refuses_a_parcel_whose_chip_is_missing():
     assert [sorted(c for c, _ in b) for b in s] == [[0, 1]]
     with pytest.raises(ValueError):
         run.parcel_sampler(FakeLayout(), np.array([1, 2]), ["B"], batch_size=2, seed=0)
+
+
+def _seen(ds, sampler, *, num_workers, prefetch, updates, collate=None):
+    """The first ``updates`` batches a fit would see: rounds of the persistent loader one after another."""
+    torch.manual_seed(5)
+    dl = pt._persistent_loader(ds, 1, num_workers, collate, batch_sampler=sampler, prefetch=prefetch)
+    out, rng = [], None
+    while len(out) < updates:
+        for b in dl:
+            rng = torch.get_rng_state() if rng is None else rng
+            out.append({k: b[k].clone() for k in ("image", "mask", "parcels")})
+            if len(out) == updates:
+                break
+    return out, rng
+
+
+@pytest.mark.skipif(not ZMINI.exists() or not MINI.exists(), reason="needs the pilot chip sets")
+@pytest.mark.parametrize("seed_workers", ["0", "1"])
+@pytest.mark.parametrize("route", ["cache", "seg"])
+def test_long_rounds_give_the_tensors_of_one_pass_rounds(route, seed_workers, monkeypatch):
+    """Same parcels, chips and flips in the same order, and the main process's generator left where it was."""
+    from functools import partial
+
+    from lightning.fabric.utilities.seed import pl_worker_init_function
+
+    from gfm4agri.pipeline.config import resolve_split
+
+    monkeypatch.setenv("PL_SEED_WORKERS", seed_workers)
+    if seed_workers == "1":                                # what Lightning's trainer does to every loader
+        plain = pt._persistent_loader
+
+        def seeded(*a, **kw):
+            dl = plain(*a, **kw)
+            dl.worker_init_fn = partial(pl_worker_init_function, rank=0)
+            return dl
+
+        monkeypatch.setattr(pt, "_persistent_loader", seeded)
+    if route == "cache":
+        cache = REPO / "data/embeddings/terramind_v1_large_s2s1/EE_2021_rev_mini"
+        if not (cache / "cache.json").exists():
+            pytest.skip("needs the pilot feature cache")
+        dm = pt.ParcelCachedDataModule(MINI, cache, batch_size=1, num_workers=0, split_dir=resolve_split(MINI))
+    else:
+        dm = pt.ParcelSegDataModule(MINI, "unet_r18_scratch_s2s1", normalisation="chips", batch_size=1,
+                                    num_workers=0, augment=True, split_dir=resolve_split(MINI))
+    dm.setup("fit")
+    ds, W = dm.train_dataset, 3
+    assert pt.n_flips(ds) > 1
+    # 11 parcels, 2 per update: 5 batches a pass over 3 workers, so passes end with the workers out of step
+    chips = [np.array([i % 7] + ([i % 7 + 1] if i % 3 == 0 else []), np.int64) for i in range(11)]
+    make = lambda: pt.ParcelBatchSampler(np.arange(1, 12), chips, batch_size=2, seed=3)  # noqa: E731
+    collate = getattr(dm, "collate_fn", None)
+    old, rng_old = _seen(ds, make(), num_workers=W, prefetch=1, updates=12, collate=collate)
+    long = make()
+    long.long_rounds(7, num_workers=W, n_variants=pt.n_flips(ds))
+    assert long.passes == 2 and len(long) == 10
+    new, rng_new = _seen(ds, long, num_workers=W, prefetch=2, updates=12, collate=collate)
+    assert torch.equal(rng_old, rng_new)
+    for a, b in zip(old, new):
+        for k in a:
+            assert torch.equal(a[k], b[k]), k
+    # the flips matter to this check: another flip stream gives other tensors
+    other = make()
+    other.long_rounds(7, num_workers=W, n_variants=pt.n_flips(ds))
+    other._streams = [torch.Generator().manual_seed(99 + w) for w in range(W)]
+    alt, _ = _seen(ds, other, num_workers=W, prefetch=2, updates=12, collate=collate)
+    assert any(not torch.equal(a["image"], b["image"]) for a, b in zip(old, alt))
+
+
+@pytest.mark.parametrize("seed_workers", ["0", "1"])
+def test_reading_the_worker_streams_leaves_every_generator_alone(seed_workers, monkeypatch):
+    """Dropout draws from the GPU's generator: a fit is reproduced only if that one is left alone too."""
+    import random
+
+    monkeypatch.setenv("PL_SEED_WORKERS", seed_workers)
+    cuda = torch.cuda.is_available()
+
+    def state():
+        return (torch.get_rng_state().tolist(), torch.cuda.get_rng_state().tolist() if cuda else None,
+                random.getstate(), np.random.get_state()[1].tolist())
+
+    torch.manual_seed(11)
+    before = state()
+    assert len(pt.worker_generators(4)) == 4
+    assert state() == before

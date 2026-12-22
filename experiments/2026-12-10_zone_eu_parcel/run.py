@@ -342,6 +342,11 @@ def fit_decoder_cell(arm: dict, exp: dict, L: Layout, pool: str, k: int, d: int,
     if bp:
         sampler = parcel_sampler(L, keep, pt.train_chip_ids(dm.train_dataset), batch_size=int(bp), seed=seed)
         dm.batch_sampler = sampler
+        # speed only (22 December 2026): the same batches, handed out in long rounds and prepared further ahead
+        dm.prefetch = int(exp.get("prefetch_batches", 1))
+        if exp.get("updates_per_round"):
+            sampler.long_rounds(int(exp["updates_per_round"]), num_workers=num_workers,
+                                n_variants=pt.n_flips(dm.train_dataset))
         accumulate, effective = 1, sampler.batch_size
         timer = pt.StepTimer()
     head = exp["head"]
@@ -633,7 +638,9 @@ def run(args) -> None:
                                                                    "drawn": L.drawn_summary(keep)},
                    "schedule": {"updates": int(exp["updates"]), "val_every": int(exp["val_every"]),
                                 "scored": "last state; the validation-chosen state as the check",
-                                "batch_parcels": exp.get("batch_parcels")},
+                                "batch_parcels": exp.get("batch_parcels"),
+                                "updates_per_round": exp.get("updates_per_round"),
+                                "prefetch_batches": exp.get("prefetch_batches", 1)},
                    "arm_config": {k_: v for k_, v in arm.items() if not k_.startswith("_")}, "head": exp["head"],
                    "chip_manifest_sha256": manifest_sha256(chips), **res["rec"], "tests": tests,
                    "test_fingerprints": {str(z): fingerprint(s["ids"], s["npix"]) for z, s in res["sets"].items()},
