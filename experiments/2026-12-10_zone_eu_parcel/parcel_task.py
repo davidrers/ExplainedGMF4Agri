@@ -584,6 +584,29 @@ class ParcelCachedDataModule(CachedFeatureDataModule):
             ignore_index=self.ignore_index)
 
 
+_reads = 0
+
+
+def release_closed_files(every: int = 12) -> None:
+    """Free the rasters a loader worker has finished with; call once per chip read, acts in workers only.
+
+    TerraTorch opens each raster with ``rioxarray`` and never closes it, and the open file sits in a reference cycle
+    that only Python's cyclic collector frees. A worker rarely runs a full collection, so an end-to-end fit's workers
+    grew to 8 to 11 GB each and the node killed one (U-Net, EU, k = 250, 23 December 2026). ``gc.freeze`` leaves what
+    the worker was forked with out of the collections, which keeps them short.
+    """
+    global _reads
+    if torch.utils.data.get_worker_info() is None:
+        return
+    import gc
+
+    if _reads == 0:
+        gc.freeze()
+    _reads += 1
+    if _reads % every == 0:
+        gc.collect()
+
+
 class ParcelSegDataset(SparseParcelSegmentationDataset):
     """The core end-to-end dataset, also returning the parcel raster.
 
@@ -595,6 +618,7 @@ class ParcelSegDataset(SparseParcelSegmentationDataset):
     d4: bool = False
 
     def __getitem__(self, index) -> dict:
+        release_closed_files()
         index, targets, v = _unpack(index)
         item = super().__getitem__(index)
         mf = str(self.segmentation_mask_files[index])

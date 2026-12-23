@@ -180,6 +180,12 @@ Preparing two batches ahead per worker was dropped: two Prithvi jobs on one node
 of shared memory. The training-loss history now has one value per 500 updates instead of one per pass. The TerraMind
 EU job (908418) ran with the old loader.
 
+**Loader memory, 23 December 2026.** The U-Net's EU job lost its second fit twice to a killed loader worker. The
+workers had grown to 8 to 11 GB each and filled the node: TerraTorch opens each raster and never closes it, and the open
+files wait for Python's cyclic collector. `parcel_task.release_closed_files` now collects every 12 chip reads in each
+worker, which holds a worker at 1.1 GB on the zone pilot set and leaves the images it reads as they were. Only the
+end-to-end arm (the U-Net) is concerned; the cached arms close their files.
+
 **The raw-band baseline** (`raw.yaml`, arm `arms/mlp_raw_s2s1.yaml`, `raw_bands.py`; user, 21 December 2026), on the
 hub. TESSERA's arm with the encoder taken out: each chip's raw monthly S2 + S1 values (168 channels, month-major, the
 U-Net's inputs) summed per parcel piece, each channel over its finite values as in 12-09, written to the chunk files

@@ -301,3 +301,32 @@ def test_reading_the_worker_streams_leaves_every_generator_alone(seed_workers, m
     before = state()
     assert len(pt.worker_generators(4)) == 4
     assert state() == before
+
+
+class _OpenFiles(torch.utils.data.Dataset):
+    """Each worker's count of rasters it still holds open, after reading one chip."""
+
+    def __init__(self, ds):
+        self.ds = ds
+
+    def __len__(self):
+        return 60
+
+    def __getitem__(self, i):
+        import os
+
+        self.ds[(i % 8, (1,))]
+        fds = [os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd")]
+        return sum(f.endswith(".tif") for f in fds)
+
+
+@pytest.mark.skipif(not MINI.exists(), reason="needs the pilot chip set")
+def test_a_worker_lets_go_of_the_rasters_it_has_read():
+    """At most 12 reads of 4 rasters each stay open; without the collection they pile up to xarray's 128."""
+    from gfm4agri.pipeline.config import resolve_split
+
+    dm = pt.ParcelSegDataModule(MINI, "unet_r18_scratch_s2s1", normalisation="chips", batch_size=1, num_workers=0,
+                                augment=False, split_dir=resolve_split(MINI))
+    dm.setup("fit")
+    n = [int(b) for b in torch.utils.data.DataLoader(_OpenFiles(dm.train_dataset), batch_size=None, num_workers=1)]
+    assert max(n) <= 48, n
