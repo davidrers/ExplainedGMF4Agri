@@ -315,18 +315,18 @@ class _OpenFiles(torch.utils.data.Dataset):
     def __getitem__(self, i):
         import os
 
-        self.ds[(i % 8, (1,))]
+        self.ds[(i % 32, (1,))]
         fds = [os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd")]
         return sum(f.endswith(".tif") for f in fds)
 
 
 @pytest.mark.skipif(not MINI.exists(), reason="needs the pilot chip set")
 def test_a_worker_lets_go_of_the_rasters_it_has_read():
-    """At most 12 reads of 4 rasters each stay open; without the collection they pile up to xarray's 128."""
+    """The image and mask of at most 12 reads stay open; without the collection all 32 chips' do."""
     from gfm4agri.pipeline.config import resolve_split
 
     dm = pt.ParcelSegDataModule(MINI, "unet_r18_scratch_s2s1", normalisation="chips", batch_size=1, num_workers=0,
                                 augment=False, split_dir=resolve_split(MINI))
     dm.setup("fit")
     n = [int(b) for b in torch.utils.data.DataLoader(_OpenFiles(dm.train_dataset), batch_size=None, num_workers=1)]
-    assert max(n) <= 48, n
+    assert max(n) <= 2 * 12 + 2, n
