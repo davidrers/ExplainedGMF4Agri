@@ -83,6 +83,12 @@ ATTEMPTS = 3
 TRANSIENT = ("shared memory file", "DataLoader worker", "unexpectedly")
 
 
+def failure(e: BaseException) -> str:
+    """First and last line of an error: a worker's error is a whole traceback whose last line names the cause."""
+    lines = str(e).strip().splitlines() or [type(e).__name__]
+    return " ... ".join(line.strip()[:240] for line in dict.fromkeys((lines[0], lines[-1])))
+
+
 def transient(e: BaseException) -> bool:
     """Whether ``e`` (or an exception it was raised from) is a loader failure worth a fresh attempt at the fit."""
     while e is not None:
@@ -620,7 +626,7 @@ def run(args) -> None:
                     if attempt == ATTEMPTS or not transient(e):
                         raise
                     _say(f"{arm_name} {p} {tag(k, d)}: attempt {attempt} failed in a data loader "
-                         f"({str(e).splitlines()[0][:120]}); the fit starts again")
+                         f"({failure(e)}); the fit starts again")
                     shutil.rmtree(cell, ignore_errors=True)
                     cell.mkdir(parents=True)
                     gc.collect()

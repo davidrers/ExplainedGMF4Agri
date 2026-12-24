@@ -84,3 +84,22 @@ def test_fit_order():
     exp["largest_k_first"] = True
     assert run.fits_of(exp, ["EU", "21"]) == [("EU", 250, 0), ("EU", 250, 1), ("EU", 10, 0), ("EU", 10, 1),
                                               ("21", 250, 0), ("21", 250, 1), ("21", 10, 0), ("21", 10, 1)]
+
+
+def test_a_loader_failure_names_its_cause():
+    """The last line of a real worker's error reaches the log; a one-line or empty error does not break it."""
+    import torch
+
+    class Broken(torch.utils.data.Dataset):
+        def __len__(self):
+            return 1
+
+        def __getitem__(self, i):
+            raise RuntimeError("unable to mmap 24 bytes")
+
+    with pytest.raises(RuntimeError) as err:
+        next(iter(torch.utils.data.DataLoader(Broken(), num_workers=1)))
+    assert run.failure(err.value).startswith("Caught RuntimeError in DataLoader worker")
+    assert run.failure(err.value).endswith("unable to mmap 24 bytes")
+    assert run.failure(RuntimeError("one line")) == "one line"
+    assert run.failure(RuntimeError()) == "RuntimeError"
