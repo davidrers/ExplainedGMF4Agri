@@ -202,7 +202,8 @@ def _write(cell: Path, out: Path, sets: dict, prob: dict, prov: dict) -> dict:
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--chips", required=True)
-    p.add_argument("--arm", required=True, choices=["tessera_v2_medium", "mlp_raw_s2s1", "unet_r18_scratch_s2s1"])
+    p.add_argument("--arm", required=True, choices=["tessera_v2_medium", "mlp_raw_s2s1", "mlp_alphaearth_v1",
+                                                     "unet_r18_scratch_s2s1"])
     p.add_argument("--k", type=int, nargs="*", help="budgets to score (default: all); the U-Net is scored at k = 10")
     p.add_argument("--batch", type=int, default=8, help="U-Net: test chips per batch")
     p.add_argument("--workers", type=int, default=16, help="U-Net: data loader workers")
@@ -221,7 +222,7 @@ def main(argv=None) -> None:
             "split": split_dir.name, "draws_sha256": L.draws_sha256, "git_commit": _git("rev-parse", "HEAD"),
             "git_dirty": bool(_git("status", "--porcelain")), "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
     t0 = time.time()
-    if args.arm in ("tessera_v2_medium", "mlp_raw_s2s1"):
+    if args.arm in ("tessera_v2_medium", "mlp_raw_s2s1", "mlp_alphaearth_v1"):
         rows = score_tessera(args, exp, L, src, out, prov)
     else:
         rows = score_unet(args, exp, L, chips, split_dir, src, out, prov)

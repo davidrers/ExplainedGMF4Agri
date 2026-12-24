@@ -21,6 +21,7 @@ import numpy as np
 
 from tessera_head import CHUNK
 
+NETWORK = "parcel-mean MLP on the raw monthly S2 + S1 values (12-09's baseline)"
 RULE = ("one prediction per parcel: the raw monthly S2 + S1 values averaged over the parcel's labelled pixels in the "
         "set's chips, each channel over its finite values, classified by the parcel MLP")
 

@@ -589,12 +589,14 @@ def run(args) -> None:
                              batch=encode_batch_size(arm, mach, args.machine), log=_say)
             pieces = th.Pieces(feat_dir)
         elif arm["route"] == "stack":
-            import raw_bands as rb
+            import importlib
+
             import tessera_head as th
 
+            pooler = importlib.import_module(arm.get("pooler", "raw_bands"))   # raw bands or AlphaEarth
             feat_dir = out_root / arm_name / "features"
-            rb.pool_pieces(chips, sorted(set(train_union) | set(val_union) | set(test_union)), feat_dir,
-                           workers=int(mach["num_workers"]), log=_say)
+            pooler.pool_pieces(chips, sorted(set(train_union) | set(val_union) | set(test_union)), feat_dir,
+                               workers=int(mach["num_workers"]), log=_say)
             pieces = th.Pieces(feat_dir)
 
         for p, k, d in todo:
@@ -610,7 +612,7 @@ def run(args) -> None:
                         rule = "parcel-mean MLP on the frozen TESSERA v2 embedding (12-09)"
                     elif arm["route"] == "stack":
                         res = fit_tessera_cell(arm, exp, L, p, k, d, pieces, out=cell)
-                        rule = "parcel-mean MLP on the raw monthly S2 + S1 values (12-09's baseline)"
+                        rule = pooler.NETWORK
                     else:
                         res = fit_decoder_cell(arm, exp, L, p, k, d, root=root, cache_dir=cache_dir,
                                                scratch=scratch, out=cell, num_workers=int(mach["num_workers"]))

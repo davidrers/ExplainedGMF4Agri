@@ -1,0 +1,9 @@
+# AlphaEarth beside TESSERA and the raw bands (user, 24 December 2026): no encoder is run. The precomputed AlphaEarth
+# Foundations V1 annual embedding of 2021 (64 values per 10 m pixel) averaged over the parcel and classified by the
+# parcel MLP TESSERA's arm uses, with the same fit (aef_bands.py, tessera_head.fit, the spec's tessera_head settings).
+# AlphaEarth was built from more sensors than Sentinel-1 and Sentinel-2, so this arm's input is wider than the others'.
+route: stack
+pooler: aef_bands
+reads: unet_r18_scratch_s2s1   # for the chip-set check only; the embedding comes from data/alphaearth
+model:
+  backbone: alphaearth_v1_parcel
