@@ -217,6 +217,16 @@ refit). TESSERA loses less abroad than the raw bands: 0.23 to 0.27 of the home s
 climate groups, 0.11 to 0.14 against 0.18 to 0.21 within one; from k = 50 in absolute Macro-F1 too. REPORT.md, sections
 5 and 6 (the rerun's first 7 fits).
 
+**AlphaEarth, 25 December 2026** (`aef.yaml`, arm `arms/mlp_alphaearth_v1.yaml`, `aef_bands.py`; `report_aef.py`,
+`figures_aef/`). The precomputed 2021 embedding (64 values per pixel) averaged over the parcel, with the raw-band arm's
+fit, draws and pools: 90 fits on the same parcels and the 81 zone models on all 9 zones. It scores lowest of the three.
+Own models: 0.292, 0.349 and 0.397 at k = 10, 50 and 250, against 0.317, 0.391 and 0.470 for the raw bands and 0.406,
+0.460 and 0.512 for TESSERA; EU model 0.249, 0.298 and 0.350. Between climate groups it loses 0.37, 0.37 and 0.44 of the
+home score, near the raw bands' 0.41 to 0.42 and far from TESSERA's 0.23 to 0.27, so the smaller loss abroad is
+TESSERA's and not a property of precomputed embeddings. Checks: no labelled pixel lacks an embedding, the reader gives
+the core's pixels, and in 75 chips of 17 countries the embedding fits the parcels best without a shift. The tiles
+(680, 1.7 TB) are in `data/alphaearth`; pooling 43,528 chips took 196 minutes.
+
 **Outcome, TESSERA and the U-Net** (report of 17 December 2026, commit ab9e495; superseded by the one below). At the same k parcels per species,
 TESSERA's zone model beats the EU model on its own zone by 0.026, 0.053 and 0.052 parcel Macro-F1 at k = 10, 50 and
 250, at k = 250 in all 9 zones. The loss is largest in zones that hold little of the EU sample and lie in one country
