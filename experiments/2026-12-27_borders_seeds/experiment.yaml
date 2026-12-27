@@ -1,0 +1,13 @@
+# Two more training seeds of the two arms the panoptic paper compares, TESSERA v2 Medium and the raw-band model (PRUE's
+# U-Net on S2 + S1), at K = 100 %: how much of their difference is run-to-run variation. Seed 0 is the first run of the
+# two-head workflow, results/2026-11-09_borders_all_arms/EE_2021_rev/. Everything else is kshot_borders.yaml's; the arm
+# files are the core's, configs/arms_borders/. Run by scripts/run_kshot.py.
+name: 2026-12-27_borders_seeds
+workflow: borders
+arms: [tessera_v2_medium, unet_b7_s2s1]
+budgets_pct: [100]
+draws: [0]
+seeds: [1, 2]
+epochs: 45
+loss: {class_weights: [0.05, 0.20, 0.75]}
+balance: {target: 0.3, every: 25, smooth: 0.5}
