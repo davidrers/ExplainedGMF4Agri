@@ -20,7 +20,9 @@ The inputs come from the core's own builders on the sample chip set, read-only:
 * TerraMind, THOR, Prithvi: the core's token cache (``generate_embeddings``) computed on the sample under each
   encoder's pretraining statistics, as in training; the cache's layer layout must equal the cell's.
 
-AlphaEarth is left out: its embeddings were never fetched for these countries (the transfer plan leaves it out too).
+* AlphaEarth v1 (added on 28 December 2026): its precomputed 2021 embedding, cut to the sample by
+  ``export_alphaearth.py``, whose sidecar carries the Estonian statistics; run that script first.
+
 Saved as ``arm_<arm>/P100/predictions_test.npz`` with the open models' predictions, scored by ``score.py``.
 """
 
@@ -37,7 +39,7 @@ import torch
 import common as C
 
 ARMS = ("unet_b7_s2s1", "tessera_v2_medium", "prithvi_eo_v2_600_tl", "terramind_v1_large_s2s1",
-        "thor_v1_large_s2s1")
+        "thor_v1_large_s2s1", "alphaearth_v1")
 TESSERA_EE = C.ROOT / "results/kshot/EE_2021_rev/tessera_v2_medium/P100_draw0_seed0/results.json"
 
 
@@ -64,6 +66,11 @@ def main():
         if name == "tessera_v2_medium":
             ee = json.loads(TESSERA_EE.read_text())["normalisation"]
             src = {**src, "means": ee["means"], "stds": ee["stds"], "stats": str(TESSERA_EE.relative_to(C.ROOT))}
+        if name == "alphaearth_v1":                      # the sidecar must carry Estonia's statistics
+            ee = json.loads((C.ROOT / "data/eurocrops_chips/EE_2021_rev/alphaearth_v1.json").read_text())
+            if any(src[k] != ee["normalisation"][k] for k in ("means", "stds")):
+                raise SystemExit("alphaearth_v1.json of the sample does not carry the Estonian statistics; run "
+                                 "export_alphaearth.py")
         if src["kind"] == "token":
             for k in ("channel_list", "bands", "n_timesteps"):
                 if src[k] != rec["input"][k]:

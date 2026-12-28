@@ -1,0 +1,29 @@
+{
+ "Subtropics, winter rainfall (Mediterranean)": {
+  "chips": 36,
+  "edge_corr": 0.531460011044206,
+  "edge_corr_mirrored": 0.0201900453106802,
+  "chips_best_at_zero_shift": 35,
+  "chips_best_within_1px": 36,
+  "rms_alphaearth": 2.3410364389419556,
+  "rms_tessera": 1.287398636341095
+ },
+ "Temperate oceanic": {
+  "chips": 84,
+  "edge_corr": 0.5015190192560841,
+  "edge_corr_mirrored": 0.01598043684629009,
+  "chips_best_at_zero_shift": 82,
+  "chips_best_within_1px": 84,
+  "rms_alphaearth": 1.6956087350845337,
+  "rms_tessera": 1.1493104696273804
+ },
+ "Temperate sub-continental": {
+  "chips": 96,
+  "edge_corr": 0.5382726465046821,
+  "edge_corr_mirrored": 0.011327797796371442,
+  "chips_best_at_zero_shift": 96,
+  "chips_best_within_1px": 96,
+  "rms_alphaearth": 1.7887723445892334,
+  "rms_tessera": 1.073591411113739
+ }
+}

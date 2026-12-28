@@ -57,6 +57,8 @@ MODELS = {
                      "ours", ("arm/unet_b7_s2s1/P100", "grow")),
     "tessera_v2_medium": ("Ours: TESSERA v2 M + PRUE's U-Net", "arm_tessera_v2_medium/P100", "grow", SLOTS[3],
                           "ours", ("arm/tessera_v2_medium/P100", "grow")),
+    "alphaearth_v1": ("Ours: AlphaEarth v1 + PRUE's U-Net", "arm_alphaearth_v1/P100", "grow", SLOTS[4], "ours",
+                      ("arm/alphaearth_v1/P100", "grow")),
     "prithvi_eo_v2_600_tl": ("Ours: Prithvi-EO-2.0 600M", "arm_prithvi_eo_v2_600_tl/P100", "grow", SLOTS[1], "ours",
                              ("arm/prithvi_eo_v2_600_tl/P100", "grow")),
     "terramind_v1_large_s2s1": ("Ours: TerraMind v1 L, S2 + S1", "arm_terramind_v1_large_s2s1/P100", "grow",
@@ -306,7 +308,7 @@ def fig_zones(ms, bs, ee):
     plt.close(fig)
 
 
-MISSED = ("unet_b7_s2s1", "tessera_v2_medium", "prithvi_eo_v2_600_tl", "terramind_v1_large_s2s1",
+MISSED = ("unet_b7_s2s1", "tessera_v2_medium", "alphaearth_v1", "prithvi_eo_v2_600_tl", "terramind_v1_large_s2s1",
           "thor_v1_large_s2s1", "prue_b7_own", "v2_single_mean", "delany_v2", "utae_paps")
 
 

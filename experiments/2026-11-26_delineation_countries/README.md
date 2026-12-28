@@ -6,9 +6,9 @@ models.
 
 **What is compared.** The models of the Estonian comparison, unchanged, on a sample none of them was tuned on:
 
-- **Our arms of the two-head workflow, trained on Estonia only** (K = 100 %): the PRUE baseline, TESSERA v2,
-  TerraMind, THOR and Prithvi, with their Estonian checkpoints (`predict_arms.py`). AlphaEarth is left out: its
-  embeddings were never fetched for these countries. For our arms this is a **cross-country transfer**.
+- **Our arms of the two-head workflow, trained on Estonia only** (K = 100 %): the PRUE baseline, TESSERA v2, AlphaEarth,
+  TerraMind, THOR and Prithvi, with their Estonian checkpoints (`predict_arms.py`). AlphaEarth was added on
+  28 December 2026, once its tiles were on disk (`export_alphaearth.py`). For our arms this is a **cross-country transfer**.
 - **The open models, not tuned on this sample**, each with the setting chosen on the Estonian validation chips. None is
   trained on these chips, but FTW was trained in 14 of the 18 countries and U-TAE + PaPs in France, so for them
   most of the sample is not a new country:
@@ -36,10 +36,11 @@ the `revised` screening, 21 species and 9 groups). They are linked into `data/eu
     poetry run python experiments/2026-11-26_delineation_countries/worldcover.py
     poetry run python experiments/2026-11-26_delineation_countries/ftw_overlap.py
     bash experiments/2026-11-26_delineation_countries/run_open.sh     # FTW, Delineate Anything, U-TAE, fusion
-    bash experiments/2026-11-26_delineation_countries/run_arms.sh     # FTW own windows, then our five arms
+    bash experiments/2026-11-26_delineation_countries/run_arms.sh     # FTW own windows, AlphaEarth's export, then our six arms
     poetry run python experiments/2026-11-26_delineation_countries/score.py
     poetry run python experiments/2026-11-26_delineation_countries/report.py
     poetry run python experiments/2026-11-26_delineation_countries/check_arms_ee.py --scratch <empty dir>   # arms' path reproduces Estonia
+    poetry run python experiments/2026-11-26_delineation_countries/check_alphaearth_input.py   # AlphaEarth's input is sound
 
 `vendor/` links to the Estonian experiment's vendored U-TAE + PaPs. Nothing of the core is changed and nothing is
 trained.
@@ -54,7 +55,8 @@ on Estonia only, draws borders best on all parcels (border F1 0.733 [0.686, 0.77
 model FTW v2 one-window 0.678); with grassland set aside FTW PRUE B7 leads (0.805 against 0.786). Within Estonia's
 agro-climate group our arms transfer (TESSERA 0.788, best open model 0.624), and as well in the oceanic group
 (0.79); in the Mediterranean they fail
-(baseline 0.16, GFM arms 0.40 to 0.48, FTW B7 0.64, trained there), leaving grassland, fallow, orchards, olives and
-vineyards undrawn, the frozen encoders holding far better than the baseline. The best of our arms beats the best
+(baseline 0.16, TESSERA, Prithvi and TerraMind 0.40 to 0.48, AlphaEarth 0.08, FTW B7 0.64, trained there), leaving
+grassland, fallow, orchards, olives and vineyards undrawn. AlphaEarth (added 28 December) reaches 0.638 over the 18
+countries, below the baseline, so better transfer than the baseline holds for three of the five GFMs only. The best of our arms beats the best
 open model in 14 of 18 countries. THOR collapses (0.365) although its inference path reproduces its Estonian
 predictions (`check_arms_ee.py`).

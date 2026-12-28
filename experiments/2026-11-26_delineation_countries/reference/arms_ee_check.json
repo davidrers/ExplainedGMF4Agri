@@ -33,5 +33,12 @@
   "argmax_agreement": 0.9997099100056689,
   "boundary_share_new": 0.043887737386621314,
   "boundary_share_stored": 0.04390545280612245
+ },
+ "alphaearth_v1": {
+  "chips": 9,
+  "mean_abs_diff_0_255": 0.019016764691987906,
+  "argmax_agreement": 0.9998937074829932,
+  "boundary_share_new": 0.05262586805555555,
+  "boundary_share_stored": 0.0526280824829932
  }
 }

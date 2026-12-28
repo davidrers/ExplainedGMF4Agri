@@ -12,7 +12,8 @@ until grep -q "=== open models done" $L/run_open.log && [ -s data/worldcover/EU1
     sleep 30
 done
 env -u PYTHONPATH "$F" $X/predict_ftw_own.py
-for arm in unet_b7_s2s1 tessera_v2_medium terramind_v1_large_s2s1 thor_v1_large_s2s1 prithvi_eo_v2_600_tl; do
+poetry run python $X/export_alphaearth.py     # AlphaEarth, added on 28 December 2026 (its tiles are on disk since the 24th)
+for arm in unet_b7_s2s1 tessera_v2_medium terramind_v1_large_s2s1 thor_v1_large_s2s1 prithvi_eo_v2_600_tl alphaearth_v1; do
     poetry run python $X/predict_arms.py --arms $arm
 done
 echo "=== arms done"
