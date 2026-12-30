@@ -1,0 +1,15 @@
+# Path check on EU_2021_zones9_mini (hub): the EU model at k = 10, a short schedule. Its scores mean nothing.
+name: 2026-12-30_agrifm_zones_pilot
+workflow: zone_eu_parcel
+arms: [agrifm_s2]
+pools: ["EU"]
+budgets_k: [10]
+draws: [0]
+updates: 60
+val_every: 30
+batch_parcels: 32
+updates_per_round: 30
+prefetch_batches: 1
+largest_k_first: true
+head: {hidden: [512, 256], dropout: 0.2}
+tessera_head: {batch_size: 32, lr: 1.0e-3, weight_decay: 0.05}

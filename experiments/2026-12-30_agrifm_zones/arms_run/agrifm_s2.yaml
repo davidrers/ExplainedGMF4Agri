@@ -1,0 +1,18 @@
+# AgriFM (Li et al. 2026), frozen, on the twelve monthly Sentinel-2 composites: the arm of
+# experiments/2026-12-09_agrifm_frozen, fitted here from cached features (run.py) in place of end to end. The training
+# settings are the other patch models' (configs/arms/prithvi_eo_v2_600_tl.yaml); the spec's batch_parcels sets the batch.
+route: cache
+data:
+  normalisation: backbone      # AgriFM's pretraining statistics
+  batch_size: 4                # chips per batch in validation and test
+  augment: true                # D4; the fit draws one of the eight cached variants
+encode_batch_size: {hub: 8, cluster: 16}
+model:
+  backbone: agrifm_s2
+  lr: 1.0e-4
+  weight_decay: 0.05
+  head_dropout: 0.1
+  loss: ce
+trainer:
+  precision: 16-mixed
+  log_every_n_steps: 10
