@@ -31,3 +31,8 @@ the whole path on `EU_2021_zones9_mini`.
 
 **Results.** `results/2026-12-30_agrifm_zones/EU_2021_zones9/`. The other models' are in
 `results/2026-12-10_zone_eu_parcel*/`.
+
+**Outcome** ([REPORT.md](REPORT.md), 2 January 2027). No. AgriFM scores 0.192, 0.275 and 0.353 parcel Macro-F1 with the
+zone's own labels (k = 10, 50, 250) and 0.156, 0.224 and 0.285 with as many from all of Europe, below the raw bands (0.317,
+0.391, 0.470 and 0.259, 0.313, 0.393) and the U-Net from scratch at every k. The comparison of all eight models is the
+[final report of the zone/EU experiment](../2026-12-10_zone_eu_parcel/REPORT.md).

@@ -238,3 +238,13 @@ it in every draw at k = 50, and at k = 250 the best ones tie with it. Cereals ar
 travels. At k = 10 TESSERA keeps a larger share of its home score abroad than the U-Net (0.14 against 0.22 within,
 0.27 against 0.36 between) and more at the same home score, but loses as much absolute Macro-F1: its lead abroad is
 mostly its lead at home.
+
+**Outcome, all models** ([REPORT.md](REPORT.md), 2 January 2027; `report_all.py`, `figures_all/`). The rerun finished on 31
+December (360 fits, no failure), AgriFM's 90 fits (`experiments/2026-12-30_agrifm_zones`) on 1 January. Only TESSERA beats
+the raw bands: 0.406, 0.460 and 0.512 against 0.317, 0.391 and 0.470 with the zone's own labels (k = 10, 50, 250).
+AlphaEarth (0.397 at k = 250), AgriFM (0.353), Prithvi (0.351), TerraMind (0.342) and THOR (0.310) stay below them at every
+k with own and EU labels, and the four patch models also below the U-Net from scratch (0.404). TESSERA loses 4 to 10 % with
+EU labels, the raw bands 16 to 19 %; the other models' smaller absolute losses go with low scores and are matched by the
+U-Net, so they are no sign of pretraining. TerraMind and Prithvi come within 0.03 of the raw bands on fields above 10 ha.
+The patch models differ from the others in decoder and resolution too, so this compares pipelines, not encoders. The
+outcomes above that use the first grid's U-Net are superseded.
