@@ -100,9 +100,9 @@ raw bands. Own labels, k = 250, over the 7 zones that have enough fields in ever
 
 - **The gap closes on large fields for TerraMind and Prithvi,** from −0.16 and −0.15 below 1 ha to −0.02 and −0.03 above
   10 ha. THOR (−0.19 to −0.08) and AgriFM (−0.14 to −0.08) recover only part of it.
-- **A likely reason is the size of their patches.** One 160 m patch of TerraMind, THOR or Prithvi covers 2.6 ha, more than
-  most fields here: 54 % of the test parcels in this figure are below 1 ha. AgriFM has finer levels, from 40 m, and its
-  line is flatter.
+- **A likely reason is the size of their patches.** One patch of TerraMind or THOR (160 m) covers 2.6 ha and one of Prithvi
+  (140 m) 2.0 ha, more than most fields here: 54 % of the test parcels in this figure are below 1 ha. AgriFM has finer
+  levels, from 40 m, and its line is flatter.
 - **It is not the whole reason.** Even above 10 ha none of the four passes the raw bands, and TESSERA is 0.04 above them.
 
 ## 4. What do labels from another climate cost?
