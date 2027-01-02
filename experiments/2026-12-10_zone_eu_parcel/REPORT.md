@@ -1,8 +1,8 @@
 # Do frozen foundation models need fewer labels, and do they travel better across climates? Final report, 2 January 2027
 
 All runs are finished: eight models on the same parcels, 720 fits. This report replaces the version of 22 December 2026
-(commit 34a31c4), which had TESSERA and the raw bands complete and 7 of the 360 rerun fits. That version keeps the longer
-TESSERA analysis; its scores are unchanged here.
+(commit 34a31c4), which had TESSERA and the raw bands complete and 7 of the 360 rerun fits. That version, with the longer
+TESSERA analysis, is kept as [REPORT_tessera_raw.md](REPORT_tessera_raw.md); its scores are unchanged here.
 
 ## Answer
 
@@ -155,7 +155,7 @@ of another climate group. The percentage is the loss from the first to the last.
 - **Maize travels best,** with a loss of 0.05 to 0.08, and it gains from Europe-wide labels.
 - **Grassland and forage legumes lose with every kind of foreign label.** They are partly national categories.
 
-The version of 22 December has the rest: the best foreign model per zone, the scores on all of Europe's parcels and the
+[REPORT_tessera_raw.md](REPORT_tessera_raw.md) has the rest: the best foreign model per zone, the scores on all of Europe's parcels and the
 paired comparisons.
 
 ## Analysis
