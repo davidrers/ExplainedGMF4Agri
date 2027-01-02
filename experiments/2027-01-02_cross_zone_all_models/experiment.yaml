@@ -1,0 +1,15 @@
+# Every zone model at k = 250 tested on all 9 zones, without training again (user, 2 January 2027). TESSERA, AlphaEarth
+# and the raw bands were tested this way in December; these five were not. `sources` names the results folder that
+# holds each model's trained states (last_state.pt).
+name: 2027-01-02_cross_zone_all_models
+workflow: cross_zone_test
+arms: [unet_r18_scratch_s2s1, agrifm_s2, terramind_v1_large_s2s1, thor_v1_large_s2s1, prithvi_eo_v2_600_tl]
+sources:
+  unet_r18_scratch_s2s1: 2026-12-10_zone_eu_parcel_p32
+  terramind_v1_large_s2s1: 2026-12-10_zone_eu_parcel_p32
+  thor_v1_large_s2s1: 2026-12-10_zone_eu_parcel_p32
+  prithvi_eo_v2_600_tl: 2026-12-10_zone_eu_parcel_p32
+  agrifm_s2: 2026-12-30_agrifm_zones
+budgets_k: [250]
+draws: [0, 1, 2]
+head: {hidden: [512, 256], dropout: 0.2}
